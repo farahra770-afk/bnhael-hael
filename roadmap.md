@@ -34,3 +34,9 @@
 - [x] Notifications bell only for admin, general manager and accountant
 - [x] Every user can change their own password (side menu button; verified dialog opens)
 - [x] Admin: online now / last seen, one permissions window (roles + screens), reset a user's password, delete user (not self, not last admin). Verified 2026-11-21 with a test admin: role grant, reset and delete of a trial employee all worked
+
+## 2026-11-23 — after the remix
+- [x] Restored the missing `on_auth_user_created` trigger on `auth.users` (calls `public.handle_new_user`), so the first account to sign up becomes administrator and every account gets a profile row. Verified present and pointing at `handle_new_user`.
+- [x] Starter data re-applied and saved as a re-runnable script at `supabase/seed/starter-data.sql`. Verified in the database: program «برنامج بن هائل المحاسبي» / «ريال يمني», branch «الورشة», cash box «الصندوق الرئيسي», 6 units, 3 expense types, 4 material + 3 product categories, 3 customers, 1 supplier, 6 materials, 3 finished products with 9 recipe lines, 11 option values; all quantities and prices zero.
+- [ ] Owner account — waits on the user signing up at `/auth`; the first sign-up takes the administrator role. No test user was created, because that user would take the admin slot.
+- [ ] Settings save/readback, appointment against a real customer, and the end-to-end production/stock run — all need the owner session first.
