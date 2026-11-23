@@ -35,8 +35,7 @@ function SalesReports() {
   const [branch, setBranch] = useState("");
   const [type, setType] = useState("");
   const [dim, setDim] = useState<RankDim>("product");
-  const products = useRows("products", { select: "id,name,category_id,wood,model,shape,color", order: "code" });
-  const cats = useLookup("product_categories");
+  const products = useRows("products", { select: "id,name,base_product_id,model,color", order: "code" });
 
   const inv = useMemo(
     () =>
@@ -58,7 +57,7 @@ function SalesReports() {
     remaining: sum(g.rows, (r) => r.remaining),
   }));
   const productMap = useMemo(() => new Map((products.data ?? []).map((p) => [p.id as string, p as Row & { id: string }])), [products.data]);
-  const ranked = rankSales(ln as never[], productMap, cats, dim);
+  const ranked = rankSales(ln as never[], productMap, dim);
   const soldQty = sum(ranked, (r) => r.qty);
   const dimLabel = RANK_DIMS.find((d) => d.value === dim)?.label ?? "";
 

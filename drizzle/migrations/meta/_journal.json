@@ -1,5 +1,20 @@
 {
   "version": "7",
   "dialect": "postgresql",
-  "entries": []
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1795440626010,
+      "tag": "0000_production_two_departments",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795440672566,
+      "tag": "0001_stock_views_variant_columns",
+      "breakpoints": true
+    }
+  ]
 }

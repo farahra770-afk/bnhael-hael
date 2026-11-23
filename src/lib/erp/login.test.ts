@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { emailToLogin, isValidUsername, loginToEmail } from "./login";
-import { nextOrderStage, nextStage } from "./stages";
+import { nextOrderStage } from "./stages";
 
 describe("staff login", () => {
   it("maps a plain username to an internal email", () => expect(loginToEmail(" Ahmed ")).toBe("ahmed@staff.local"));
@@ -11,10 +11,9 @@ describe("staff login", () => {
 });
 
 describe("production stages", () => {
-  it("planned order starts at the first stage", () => expect(nextStage(null)).toBe("النجارة"));
-  it("moves to the following stage", () => expect(nextStage("النجارة")).toBe("التجميع"));
-  it("stage order is carpentry, assembly, sanding, painting, finishing", () => expect(["النجارة", "التجميع", "الصنفرة", "الدهان"].map((s) => nextStage(s))).toEqual(["التجميع", "الصنفرة", "الدهان", "التشطيب"]));
-  it("last stage has no next", () => expect(nextStage("التشطيب")).toBeNull());
-  it("semi-finished parts finish after carpentry", () => expect(nextOrderStage("النجارة", "direct", "semi")).toBeNull());
-  it("assembly orders start at assembly", () => expect(nextOrderStage(null, "assembly", "finished")).toBe("التجميع"));
+  it("carpentry runs cutting, assembly, sanding", () => expect([null, "نجارة وتقطيع", "تجميع"].map((s) => nextOrderStage(s, "carpentry", "direct", "finished"))).toEqual(["نجارة وتقطيع", "تجميع", "صنفرة"]));
+  it("sanding is the last carpentry stage", () => expect(nextOrderStage("صنفرة", "carpentry", "direct", "finished")).toBeNull());
+  it("painting runs prep, paint, final finish", () => expect([null, "تجهيز وأساس", "دهان وتلوين", "تشطيب نهائي"].map((s) => nextOrderStage(s, "painting", "direct", "finished"))).toEqual(["تجهيز وأساس", "دهان وتلوين", "تشطيب نهائي", null]));
+  it("semi-finished parts finish after cutting", () => expect(nextOrderStage("نجارة وتقطيع", "carpentry", "direct", "semi")).toBeNull());
+  it("assembly orders start at assembly", () => expect(nextOrderStage(null, "carpentry", "assembly", "finished")).toBe("تجميع"));
 });

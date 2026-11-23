@@ -49,7 +49,19 @@ export const PRODUCTION_STATUS_TONE: Record<string, "warning" | "info" | "succes
   cancelled: "danger",
 };
 
-export const STAGES = ["النجارة", "التجميع", "الصنفرة", "الدهان", "التشطيب"].map((s) => ({ value: s, label: s }));
+/** Carpentry department: cutting → assembly → sanding (ends in "ready for painting"). */
+export const CARPENTRY_STAGES = ["نجارة وتقطيع", "تجميع", "صنفرة"];
+/** Painting department: prep/sealer → painting → final finish (ends in colored finished stock). */
+export const PAINT_STAGES = ["تجهيز وأساس", "دهان وتلوين", "تشطيب نهائي"];
+export const STAGES = [...CARPENTRY_STAGES, ...PAINT_STAGES].map((s) => ({ value: s, label: s }));
+export const CARPENTRY_STAGE_OPTIONS = CARPENTRY_STAGES.map((s) => ({ value: s, label: s }));
+export const PAINT_STAGE_OPTIONS = PAINT_STAGES.map((s) => ({ value: s, label: s }));
+
+export const DEPARTMENTS = [
+  { value: "carpentry", label: "قسم النجارة والصنفرة" },
+  { value: "painting", label: "قسم الدهان والتشطيب" },
+];
+export const DEPARTMENT_LABEL: Record<string, string> = Object.fromEntries(DEPARTMENTS.map((x) => [x.value, x.label]));
 
 export const PRODUCT_KINDS = [
   { value: "finished", label: "منتج تام" },

@@ -2,6 +2,7 @@
 // cells, matches rows to existing records (by code, then by name) and decides
 // per row: new, update or error. Empty cells never overwrite existing data.
 import { STAGES } from "./labels";
+import { normalizeStage } from "./stages";
 
 export type Cell = string | number | boolean | Date | null | undefined;
 export type Rec = Record<string, any>;
@@ -170,7 +171,7 @@ function finder(rows: Rec[]) {
 function stageValue(v: Cell, errors: string[]): string | null | undefined {
   const t = cellText(v);
   if (!t) return undefined;
-  const s = STAGES.find((x) => nameKey(x.value) === nameKey(t));
+  const s = STAGES.find((x) => nameKey(x.value) === nameKey(normalizeStage(t) ?? t));
   if (!s) {
     errors.push(`المرحلة «${t}» غير معروفة (المتاح: ${STAGES.map((x) => x.value).join("، ")})`);
     return undefined;

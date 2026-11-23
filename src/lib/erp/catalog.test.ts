@@ -1,13 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { buildProductName, rankSales } from "./catalog";
+import { rankSales } from "./catalog";
 import { packBreakdown, toPurchaseUnits, unitChoices } from "./packs";
 import { presenceLabel } from "./presence";
 
 describe("product classification", () => {
-  it("builds the name from type, wood, model, shape and color", () => {
-    expect(buildProductName("دولاب ملابس", { wood: "ماليزي", model: "6 أبواب", shape: "شكل 2", color: "أبيض" })).toBe("دولاب ملابس - ماليزي - 6 أبواب - شكل 2 - أبيض");
-    expect(buildProductName("سرير", { color: "بني" })).toBe("سرير - بني");
-  });
   it("ranks best-selling colors by quantity", () => {
     const products = new Map([
       ["a", { id: "a", name: "A", color: "أبيض", category_id: "c" }],
@@ -19,7 +15,7 @@ describe("product classification", () => {
       { product_id: "b", qty: 3, line_total: 600, invoice_id: "2" },
       { product_id: "c", qty: 2, line_total: 150, invoice_id: "2" },
     ];
-    const r = rankSales(lines, products, new Map([["c", "دولاب"]]), "color");
+    const r = rankSales(lines, products, "color");
     expect(r.map((x) => [x.label, x.qty, x.total, x.invoices])).toEqual([["أبيض", 4, 350, 2], ["بني", 3, 600, 1]]);
   });
 });

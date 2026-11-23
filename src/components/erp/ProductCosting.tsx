@@ -6,14 +6,13 @@ import { NativeSelect } from "@/components/erp/kit";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { db, errorMessage, useLookup, useRows, useRpc, type Row } from "@/lib/erp/db";
-import { PRODUCT_KINDS, STAGES } from "@/lib/erp/labels";
+import { CARPENTRY_STAGE_OPTIONS, PRODUCT_KINDS } from "@/lib/erp/labels";
 import { money, toNum } from "@/lib/erp/format";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { AssemblyLines, type AssemblyLine } from "./AssemblyLines";
-import { assemblyLineError } from "@/lib/erp/production";
-import { PRODUCT_ATTRS, buildProductName, type AttrKey } from "@/lib/erp/catalog";
+import { assemblyLineError, isBaseProduct, materialFitsDepartment } from "@/lib/erp/production";
+import { normalizeStage, stageDepartment } from "@/lib/erp/stages";
 import { QuickAddButton } from "./QuickAdd";
-import { cn } from "@/lib/utils";
 
 type BLine = { key: string; material_id: string; qty: string; stage: string };
 
@@ -45,12 +44,11 @@ export function ProductCostingEditor({
 }) {
   const isNew = !product.id;
   const materials = useRows("materials", { order: "name", ascending: true }).data ?? [];
-  const products = useRows("products", { select: "id,name,active,kind", order: "name", ascending: true }).data ?? [];
+  const products = (useRows("products", { select: "id,name,model,active,kind,base_product_id", order: "name", ascending: true }).data ?? []).filter(isBaseProduct);
   const productCosts = useRows("v_product_costs", { order: "code" }).data ?? [];
   const assembly = useRows("assembly_lines", { eq: { product_id: product.id ?? "00000000-0000-0000-0000-000000000000" }, order: "created_at" });
   const [assemblyLines, setAssemblyLines] = useState<AssemblyLine[] | null>(isNew ? [] : null);
   const [path, setPath] = useState("direct");
-  const categories = useRows("product_categories", { select: "id,name", order: "name", ascending: true }).data ?? [];
   const branches = useRows("branches", { select: "id,name,active", order: "name", ascending: true }).data ?? [];
   const units = useLookup("units");
   const current = useRows("bom_lines", { eq: { product_id: product.id ?? "00000000-0000-0000-0000-000000000000" }, order: "created_at", ascending: true });
@@ -58,27 +56,16 @@ export function ProductCostingEditor({
   const [info, setInfo] = useState({
     name: String(product.name ?? ""),
     kind: String(product.kind ?? "finished"),
-    category_id: String(product.category_id ?? ""),
+    model: String(product.model ?? ""),
     size: String(product.size ?? ""),
     unit: String(product.unit ?? "قطعة"),
     branch_id: String(product.branch_id ?? ""),
     notes: String(product.notes ?? ""),
     active: product.active !== false,
   });
-  const [attrs, setAttrs] = useState<Record<AttrKey, string>>({
-    wood: String(product.wood ?? ""),
-    model: String(product.model ?? ""),
-    shape: String(product.shape ?? ""),
-    color: String(product.color ?? ""),
-  });
-  // New products: pick several colors to create one item per color with the same recipe and costs.
-  const [colors, setColors] = useState<string[]>([]);
   const options = useRows("product_options", { order: "name", ascending: true }).data ?? [];
-  const catName = (id: string) => categories.find((c) => c.id === id)?.name ?? "";
-  const autoFor = (color: string) => buildProductName(catName(info.category_id), { ...attrs, color });
-  const [autoName, setAutoName] = useState(isNew);
-  const shownColor = isNew ? (colors.length === 1 ? colors[0]! : "") : attrs.color;
-  const displayName = autoName ? autoFor(shownColor) : info.name;
+  const modelOptions = options.filter((o) => o.kind === "model").map((o) => ({ value: o.name, label: o.name }));
+  if (info.model && !modelOptions.some((o) => o.value === info.model)) modelOptions.unshift({ value: info.model, label: info.model });
   const [image, setImage] = useState(String(product.image_url ?? ""));
   const [costs, setCosts] = useState({
     labor_cost: String(toNum(product.labor_cost)),
@@ -90,7 +77,7 @@ export function ProductCostingEditor({
   const save = useRpc<{ p: Row }>("save_product_full");
 
   const shown: BLine[] =
-    lines ?? (current.data ?? []).map((l) => ({ key: l.id, material_id: l.material_id, qty: String(l.qty), stage: l.stage ?? "" }));
+    lines ?? (current.data ?? []).map((l) => ({ key: l.id, material_id: l.material_id, qty: String(l.qty), stage: normalizeStage(l.stage) ?? "" }));
   const set = (next: BLine[]) => setLines(next);
   const matMap = new Map(materials.map((m) => [m.id, m]));
   const lineCost = (l: BLine) => componentCost(l.qty, matMap.get(l.material_id));
@@ -108,39 +95,29 @@ export function ProductCostingEditor({
     const { data, error } = await db.from("bom_lines").select("material_id,qty,stage").eq("product_id", copyFrom);
     if (error) return toast.error(errorMessage(error));
     if (!data?.length) return toast.error("المنتج المختار ليس له مكونات");
-    set(data.map((l: Row) => ({ key: crypto.randomUUID(), material_id: l.material_id, qty: String(l.qty), stage: l.stage ?? "" })));
+    const carpentry = data.filter((l: Row) => stageDepartment(l.stage) !== "painting");
+    if (!carpentry.length) return toast.error("المنتج المختار ليس له مواد نجارة");
+    set(carpentry.map((l: Row) => ({ key: crypto.randomUUID(), material_id: l.material_id, qty: String(l.qty), stage: normalizeStage(l.stage) ?? "" })));
     toast.success("تم نسخ المكونات — راجعها ثم احفظ");
   }
 
   async function submit() {
-    const baseName = displayName.trim();
-    if (!baseName && !(isNew && colors.length > 1 && autoName)) return toast.error("اكتب اسم المنتج أو اختر نوعه وخصائصه");
+    const name = info.name.trim();
+    if (!name) return toast.error("اكتب اسم الصنف / المنتج");
     if (shown.some((l) => !l.material_id && toNum(l.qty) > 0)) return toast.error("يوجد سطر بكمية بدون اختيار المادة");
     const valid = shown.filter((l) => l.material_id);
     if (valid.some((l) => toNum(l.qty) <= 0)) return toast.error("كمية كل مادة يجب أن تكون أكبر من صفر");
+    if (valid.some((l) => stageDepartment(l.stage) === "painting")) return toast.error("مواد الدهان تُصرف على أمر الدهان وليس على المنتج الأساسي");
     const keys = valid.map((l) => l.material_id + "|" + l.stage);
     if (new Set(keys).size !== keys.length) return toast.error("المادة مكررة في نفس المرحلة");
     const assemblyError = info.kind === "finished" ? assemblyLineError(shownAssembly) : null;
     if (assemblyError) return toast.error(assemblyError);
     if (Object.values(costs).some((v) => toNum(v) < 0)) return toast.error("التكاليف والسعر لا يمكن أن تكون سالبة");
-    const variants = isNew && colors.length > 1 ? colors : [shownColor];
-    const nameFor = (color: string) => (autoName ? autoFor(color) : variants.length > 1 ? `${baseName} - ${color}` : baseName);
-    if (variants.some((c) => !nameFor(c).trim())) return toast.error("اكتب اسم المنتج أو اختر نوعه");
-    if (variants.length > 1) {
-      try {
-        for (const color of variants) await save.mutateAsync({ p: payload(nameFor(color), color) });
-        toast.success(`تم إنشاء ${variants.length} منتجات — منتج لكل لون بنفس المكونات والتكلفة`);
-        onSaved?.();
-      } catch (e) {
-        toast.error(errorMessage(e));
-      }
-      return;
-    }
     save.mutate(
-      { p: payload(nameFor(variants[0]!), variants[0]!) },
+      { p: payload() },
       {
         onSuccess: () => {
-          toast.success(isNew ? "تم إنشاء المنتج مع مكوناته" : "تم حفظ المنتج ومكوناته");
+          toast.success(isNew ? "تم إنشاء المنتج مع مواده" : "تم حفظ المنتج ومواده");
           if (!isNew) setLines(null);
           onSaved?.();
         },
@@ -149,14 +126,15 @@ export function ProductCostingEditor({
     );
   }
 
-  function payload(name: string, color: string): Row {
+  function payload(): Row {
     const valid = shown.filter((l) => l.material_id);
     return {
           id: product.id ?? null,
           ...info,
-          ...attrs,
-          color,
-          name: name.trim(),
+          name: info.name.trim(),
+          model: info.model.trim(),
+          wood: null,
+          shape: null,
           ...(withDetails ? { image_url: image } : {}),
           labor_cost: toNum(costs.labor_cost),
           overhead_cost: toNum(costs.overhead_cost),
@@ -179,72 +157,23 @@ export function ProductCostingEditor({
             <span className="block text-xs text-muted-foreground">صورة المنتج</span>
             <ImagePicker value={image} disabled={!canEdit} onChange={setImage} />
           </div>
-          <div className="rounded-xl border bg-muted/30 p-2.5">
-            <div className="mb-2 text-xs font-bold text-muted-foreground">التصنيف: النوع ← الخشب ← الصنف ← الشكل ← اللون</div>
-            <div className="grid grid-cols-2 gap-2">
-              <div className="col-span-2 space-y-1">
-                <div className="flex items-center justify-between">
-                  <span className="block text-xs text-muted-foreground">نوع المنتج (دولاب ملابس، سرير، تسريحة…)</span>
-                  {canEdit && <QuickAddButton kind="product_categories" onCreated={(r) => setInfo({ ...info, category_id: r.id })} />}
-                </div>
-                <NativeSelect aria-label="نوع المنتج" value={info.category_id} disabled={!canEdit} placeholder="—" options={categories.map((c) => ({ value: c.id, label: c.name }))} onChange={(v) => setInfo({ ...info, category_id: v })} />
-              </div>
-              {PRODUCT_ATTRS.filter((a) => a.key !== "color" || !isNew).map((a) => {
-                const list = options.filter((o) => o.kind === a.key).map((o) => ({ value: o.name, label: o.name }));
-                if (attrs[a.key] && !list.some((o) => o.value === attrs[a.key])) list.unshift({ value: attrs[a.key], label: attrs[a.key] });
-                return (
-                  <div key={a.key} className="space-y-1">
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="block text-xs text-muted-foreground">{a.label}</span>
-                      {canEdit && <QuickAddButton kind={`option:${a.key}`} className="h-auto p-0 text-[11px] font-bold" onCreated={(r) => setAttrs((x) => ({ ...x, [a.key]: r.name }))} />}
-                    </div>
-                    <NativeSelect aria-label={a.label} value={attrs[a.key]} disabled={!canEdit} placeholder="—" options={list} onChange={(v) => setAttrs((x) => ({ ...x, [a.key]: v }))} />
-                  </div>
-                );
-              })}
-            </div>
-            {isNew && (
-              <div className="mt-2 space-y-1">
-                <div className="flex items-center justify-between gap-1">
-                  <span className="block text-xs text-muted-foreground">الألوان — اختر لوناً أو أكثر (يُنشأ منتج مستقل لكل لون)</span>
-                  {canEdit && <QuickAddButton kind="option:color" className="h-auto p-0 text-[11px] font-bold" onCreated={(r) => setColors((c) => [...c, r.name])} />}
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {options.filter((o) => o.kind === "color").length === 0 && <span className="text-xs text-muted-foreground">لا توجد ألوان بعد — أضف لوناً.</span>}
-                  {options
-                    .filter((o) => o.kind === "color")
-                    .map((o) => {
-                      const on = colors.includes(o.name);
-                      return (
-                        <button
-                          key={o.id}
-                          type="button"
-                          aria-pressed={on}
-                          disabled={!canEdit}
-                          onClick={() => setColors((c) => (on ? c.filter((x) => x !== o.name) : [...c, o.name]))}
-                          className={cn("min-h-9 rounded-full border px-3 text-sm font-semibold transition-colors", on ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-secondary")}
-                        >
-                          {o.name}
-                        </button>
-                      );
-                    })}
-                </div>
-              </div>
-            )}
-          </div>
           <label className="block space-y-1">
-            <span className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>اسم المنتج *</span>
-              <span className="flex items-center gap-1.5">
-                <input type="checkbox" className="size-4" checked={autoName} disabled={!canEdit} onChange={(e) => { setAutoName(e.target.checked); if (!e.target.checked) setInfo({ ...info, name: displayName }); }} />
-                تسمية تلقائية من التصنيف
-              </span>
-            </span>
-            <Input className="h-10" disabled={!canEdit} value={isNew && colors.length > 1 && autoName ? `${autoFor("…")} (${colors.length} ألوان)` : displayName} readOnly={autoName} onChange={(e) => setInfo({ ...info, name: e.target.value })} />
+            <span className="block text-xs text-muted-foreground">اسم الصنف / المنتج *</span>
+            <Input className="h-10" disabled={!canEdit} value={info.name} placeholder="مثال: دولاب أبو 6 دورين ماليزي" onChange={(e) => setInfo({ ...info, name: e.target.value })} />
           </label>
+          <div className="space-y-1">
+            <div className="flex items-center justify-between gap-1">
+              <span className="block text-xs text-muted-foreground">الموديل / الشكل</span>
+              {canEdit && <QuickAddButton kind="option:model" className="h-auto p-0 text-[11px] font-bold" onCreated={(r) => setInfo((x) => ({ ...x, model: r.name }))} />}
+            </div>
+            <NativeSelect aria-label="الموديل / الشكل" value={info.model} disabled={!canEdit} placeholder="— بدون موديل —" options={modelOptions} onChange={(v) => setInfo({ ...info, model: v })} />
+          </div>
+          <p className="rounded-lg bg-secondary/60 px-3 py-2 text-xs text-muted-foreground">
+            اللون لا يُحدد هنا — يُختار في أمر الدهان، ويتكوّن تلقائياً المنتج التام «{info.name.trim() || "اسم الصنف"}{info.model ? ` - ${info.model}` : ""} - اللون».
+          </p>
           <div className="grid grid-cols-2 gap-2">
             <label className="space-y-1">
-              <span className="block text-xs text-muted-foreground">المقاس</span>
+              <span className="block text-xs text-muted-foreground">المقاس (اختياري)</span>
               <Input className="h-10" disabled={!canEdit} value={info.size} onChange={(e) => setInfo({ ...info, size: e.target.value })} />
             </label>
             <label className="space-y-1">
@@ -256,7 +185,7 @@ export function ProductCostingEditor({
               <NativeSelect value={info.unit} disabled={!canEdit} options={UNITS} onChange={(v) => setInfo({ ...info, unit: v || "قطعة" })} />
             </label>
             <label className="col-span-2 space-y-1">
-              <span className="block text-xs text-muted-foreground">الفرع الأساسي</span>
+              <span className="block text-xs text-muted-foreground">الفرع الأساسي (اختياري)</span>
               <NativeSelect value={info.branch_id} disabled={!canEdit} placeholder="—" options={branches.filter((b) => b.active !== false || b.id === info.branch_id).map((b) => ({ value: b.id, label: b.name }))} onChange={(v) => setInfo({ ...info, branch_id: v })} />
             </label>
           </div>
@@ -275,13 +204,13 @@ export function ProductCostingEditor({
         <TabsContent value="direct">
       <section className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-bold">{withDetails ? "2. " : ""}المواد المكوّنة لكل {unitName}</h3>
+          <h3 className="font-bold">{withDetails ? "2. " : ""}مواد النجارة والتجميع والصنفرة لكل {unitName}</h3>
           <span className="text-xs text-muted-foreground">{shown.filter((l) => l.material_id).length} مادة</span>
         </div>
 
         {shown.length === 0 && (
           <p className="rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">
-            لم تُضف مواد بعد. اضغط «إضافة مادة» وأدخل الكمية التي يحتاجها المنتج الواحد.
+            لم تُضف مواد بعد. اضغط «إضافة مادة» وأدخل الكمية التي تحتاجها القطعة الواحدة (ألواح، مفصلات، غراء، مسامير، ورق صنفرة…). مواد الدهان تُصرف لاحقاً على أمر الدهان.
           </p>
         )}
 
@@ -297,8 +226,8 @@ export function ProductCostingEditor({
                   value={l.material_id}
                   disabled={!canEdit}
                   placeholder="اختر المادة"
-                  options={materials.filter((x) => (x.active && x.tracking !== "bulk") || x.id === l.material_id).map((x) => ({ value: x.id, label: x.name }))}
-                  onChange={(v) => set(shown.map((y) => (y.key === l.key ? { ...y, material_id: v, stage: y.stage || matMap.get(v)?.stage || "" } : y)))}
+                  options={materials.filter((x) => (x.active && x.tracking !== "bulk" && materialFitsDepartment(x, "carpentry")) || x.id === l.material_id).map((x) => ({ value: x.id, label: x.name }))}
+                  onChange={(v) => set(shown.map((y) => (y.key === l.key ? { ...y, material_id: v, stage: y.stage || (stageDepartment(matMap.get(v)?.stage) === "carpentry" ? normalizeStage(matMap.get(v)?.stage) ?? "" : "") } : y)))}
                 />
                 {canEdit && (
                   <Button type="button" variant="ghost" size="icon" className="size-9 shrink-0 text-destructive" aria-label="حذف المادة" onClick={() => set(shown.filter((y) => y.key !== l.key))}>
@@ -313,7 +242,7 @@ export function ProductCostingEditor({
                 </label>
                 <label className="space-y-1">
                   <span className="block text-[11px] text-muted-foreground">المرحلة</span>
-                  <NativeSelect value={l.stage} disabled={!canEdit} placeholder="—" options={STAGES} onChange={(v) => set(shown.map((y) => (y.key === l.key ? { ...y, stage: v } : y)))} />
+                  <NativeSelect value={l.stage} disabled={!canEdit} placeholder="—" options={CARPENTRY_STAGE_OPTIONS} onChange={(v) => set(shown.map((y) => (y.key === l.key ? { ...y, stage: v } : y)))} />
                 </label>
                 <div className="col-span-2 flex items-end justify-between rounded-md bg-card px-2 py-1.5 text-xs sm:col-span-1 sm:flex-col sm:items-start">
                   <span className="text-muted-foreground">
@@ -365,11 +294,12 @@ export function ProductCostingEditor({
       </section>
 
       <div className="rounded-xl border bg-secondary/60 p-3 text-sm">
-        <Line l={path === "assembly" && info.kind === "finished" ? "تكلفة قطع التجميع" : "تكلفة المواد"} v={selectedCost} />
+        <Line l={path === "assembly" && info.kind === "finished" ? "تكلفة قطع التجميع" : "مواد النجارة والتجميع والصنفرة"} v={selectedCost} />
         <Line l="العمالة + المصروف الصناعي + أخرى" v={extra} />
-        <Line l="تكلفة الوحدة الكاملة" v={unitCost} strong />
+        <Line l={info.kind === "finished" ? "تكلفة القطعة قبل الدهان" : "تكلفة القطعة"} v={unitCost} strong />
         <Line l="سعر البيع" v={toNum(costs.sale_price)} />
         <Line l="الربح المتوقع للوحدة" v={margin} strong />
+        {info.kind === "finished" && <p className="pt-1 text-xs text-muted-foreground">تُضاف تكلفة الدهان والتشطيب من المواد المصروفة فعلياً في أمر الدهان لكل لون.</p>}
         {toNum(costs.sale_price) > 0 && (
           <p className="pt-1 text-left text-xs text-muted-foreground">
             نسبة الربح من سعر البيع: <span className="num font-bold">{((margin / toNum(costs.sale_price)) * 100).toFixed(1)}%</span>
@@ -380,7 +310,7 @@ export function ProductCostingEditor({
       {canEdit && (
         <div className="flex flex-wrap gap-2">
           <Button onClick={submit} disabled={save.isPending}>
-            {save.isPending ? "جارٍ الحفظ…" : isNew && colors.length > 1 ? `حفظ ${colors.length} منتجات (لكل لون)` : "حفظ المكونات والتكلفة"}
+            {save.isPending ? "جارٍ الحفظ…" : "حفظ المنتج ومواده"}
           </Button>
           {onCancel && (
             <Button variant="outline" onClick={onCancel}>

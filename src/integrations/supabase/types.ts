@@ -122,10 +122,31 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "assembly_consumption_component_id_fkey"
+            columns: ["component_id"]
+            isOneToOne: false
+            referencedRelation: "v_product_stage_costs"
+            referencedColumns: ["base_id"]
+          },
+          {
+            foreignKeyName: "assembly_consumption_component_id_fkey"
+            columns: ["component_id"]
+            isOneToOne: false
+            referencedRelation: "v_product_stage_costs"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "assembly_consumption_order_id_fkey"
             columns: ["order_id"]
             isOneToOne: false
             referencedRelation: "production_orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "assembly_consumption_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_production_order_costs"
             referencedColumns: ["id"]
           },
         ]
@@ -175,6 +196,20 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "assembly_lines_component_id_fkey"
+            columns: ["component_id"]
+            isOneToOne: false
+            referencedRelation: "v_product_stage_costs"
+            referencedColumns: ["base_id"]
+          },
+          {
+            foreignKeyName: "assembly_lines_component_id_fkey"
+            columns: ["component_id"]
+            isOneToOne: false
+            referencedRelation: "v_product_stage_costs"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "assembly_lines_product_id_fkey"
             columns: ["product_id"]
             isOneToOne: false
@@ -193,6 +228,20 @@ export type Database = {
             columns: ["product_id"]
             isOneToOne: false
             referencedRelation: "v_product_costs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "assembly_lines_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "v_product_stage_costs"
+            referencedColumns: ["base_id"]
+          },
+          {
+            foreignKeyName: "assembly_lines_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "v_product_stage_costs"
             referencedColumns: ["id"]
           },
         ]
@@ -282,6 +331,20 @@ export type Database = {
             columns: ["product_id"]
             isOneToOne: false
             referencedRelation: "v_product_costs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bom_lines_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "v_product_stage_costs"
+            referencedColumns: ["base_id"]
+          },
+          {
+            foreignKeyName: "bom_lines_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "v_product_stage_costs"
             referencedColumns: ["id"]
           },
         ]
@@ -1004,6 +1067,20 @@ export type Database = {
             referencedRelation: "v_product_costs"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "product_opening_stock_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "v_product_stage_costs"
+            referencedColumns: ["base_id"]
+          },
+          {
+            foreignKeyName: "product_opening_stock_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "v_product_stage_costs"
+            referencedColumns: ["id"]
+          },
         ]
       }
       product_options: {
@@ -1100,6 +1177,20 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "product_transfers_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "v_product_stage_costs"
+            referencedColumns: ["base_id"]
+          },
+          {
+            foreignKeyName: "product_transfers_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "v_product_stage_costs"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "product_transfers_to_branch_id_fkey"
             columns: ["to_branch_id"]
             isOneToOne: false
@@ -1163,19 +1254,30 @@ export type Database = {
             referencedRelation: "production_orders"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "production_consumption_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_production_order_costs"
+            referencedColumns: ["id"]
+          },
         ]
       }
       production_orders: {
         Row: {
           branch_id: string | null
           code: string | null
+          color: string | null
           completed_at: string | null
           created_at: string
           created_by: string | null
           date: string
+          department: string
           due_date: string | null
           id: string
           notes: string | null
+          output_product_id: string | null
+          parent_order_id: string | null
           product_id: string
           production_path: string
           qty: number
@@ -1187,13 +1289,17 @@ export type Database = {
         Insert: {
           branch_id?: string | null
           code?: string | null
+          color?: string | null
           completed_at?: string | null
           created_at?: string
           created_by?: string | null
           date?: string
+          department?: string
           due_date?: string | null
           id?: string
           notes?: string | null
+          output_product_id?: string | null
+          parent_order_id?: string | null
           product_id: string
           production_path?: string
           qty: number
@@ -1205,13 +1311,17 @@ export type Database = {
         Update: {
           branch_id?: string | null
           code?: string | null
+          color?: string | null
           completed_at?: string | null
           created_at?: string
           created_by?: string | null
           date?: string
+          department?: string
           due_date?: string | null
           id?: string
           notes?: string | null
+          output_product_id?: string | null
+          parent_order_id?: string | null
           product_id?: string
           production_path?: string
           qty?: number
@@ -1226,6 +1336,55 @@ export type Database = {
             columns: ["branch_id"]
             isOneToOne: false
             referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_orders_output_product_id_fkey"
+            columns: ["output_product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_orders_output_product_id_fkey"
+            columns: ["output_product_id"]
+            isOneToOne: false
+            referencedRelation: "v_product_assembly_costs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_orders_output_product_id_fkey"
+            columns: ["output_product_id"]
+            isOneToOne: false
+            referencedRelation: "v_product_costs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_orders_output_product_id_fkey"
+            columns: ["output_product_id"]
+            isOneToOne: false
+            referencedRelation: "v_product_stage_costs"
+            referencedColumns: ["base_id"]
+          },
+          {
+            foreignKeyName: "production_orders_output_product_id_fkey"
+            columns: ["output_product_id"]
+            isOneToOne: false
+            referencedRelation: "v_product_stage_costs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_orders_parent_order_id_fkey"
+            columns: ["parent_order_id"]
+            isOneToOne: false
+            referencedRelation: "production_orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_orders_parent_order_id_fkey"
+            columns: ["parent_order_id"]
+            isOneToOne: false
+            referencedRelation: "v_production_order_costs"
             referencedColumns: ["id"]
           },
           {
@@ -1250,6 +1409,20 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "production_orders_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "v_product_stage_costs"
+            referencedColumns: ["base_id"]
+          },
+          {
+            foreignKeyName: "production_orders_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "v_product_stage_costs"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "production_orders_source_branch_id_fkey"
             columns: ["source_branch_id"]
             isOneToOne: false
@@ -1261,6 +1434,7 @@ export type Database = {
       products: {
         Row: {
           active: boolean
+          base_product_id: string | null
           branch_id: string | null
           category_id: string | null
           code: string | null
@@ -1286,6 +1460,7 @@ export type Database = {
         }
         Insert: {
           active?: boolean
+          base_product_id?: string | null
           branch_id?: string | null
           category_id?: string | null
           code?: string | null
@@ -1311,6 +1486,7 @@ export type Database = {
         }
         Update: {
           active?: boolean
+          base_product_id?: string | null
           branch_id?: string | null
           category_id?: string | null
           code?: string | null
@@ -1335,6 +1511,41 @@ export type Database = {
           wood?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "products_base_product_id_fkey"
+            columns: ["base_product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "products_base_product_id_fkey"
+            columns: ["base_product_id"]
+            isOneToOne: false
+            referencedRelation: "v_product_assembly_costs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "products_base_product_id_fkey"
+            columns: ["base_product_id"]
+            isOneToOne: false
+            referencedRelation: "v_product_costs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "products_base_product_id_fkey"
+            columns: ["base_product_id"]
+            isOneToOne: false
+            referencedRelation: "v_product_stage_costs"
+            referencedColumns: ["base_id"]
+          },
+          {
+            foreignKeyName: "products_base_product_id_fkey"
+            columns: ["base_product_id"]
+            isOneToOne: false
+            referencedRelation: "v_product_stage_costs"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "products_branch_id_fkey"
             columns: ["branch_id"]
@@ -1689,6 +1900,20 @@ export type Database = {
             referencedRelation: "v_product_costs"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "sales_invoice_lines_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "v_product_stage_costs"
+            referencedColumns: ["base_id"]
+          },
+          {
+            foreignKeyName: "sales_invoice_lines_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "v_product_stage_costs"
+            referencedColumns: ["id"]
+          },
         ]
       }
       sales_invoices: {
@@ -1880,6 +2105,20 @@ export type Database = {
             columns: ["product_id"]
             isOneToOne: false
             referencedRelation: "v_product_costs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_returns_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "v_product_stage_costs"
+            referencedColumns: ["base_id"]
+          },
+          {
+            foreignKeyName: "sales_returns_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "v_product_stage_costs"
             referencedColumns: ["id"]
           },
           {
@@ -2598,11 +2837,13 @@ export type Database = {
       v_consumption: {
         Row: {
           code: string | null
+          color: string | null
           conversion_factor: number | null
           cost: number | null
           created_at: string | null
           created_by: string | null
           date: string | null
+          department: string | null
           id: string | null
           material_id: string | null
           material_name: string | null
@@ -2632,6 +2873,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "production_consumption_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_production_order_costs"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "production_orders_product_id_fkey"
             columns: ["product_id"]
             isOneToOne: false
@@ -2650,6 +2898,20 @@ export type Database = {
             columns: ["product_id"]
             isOneToOne: false
             referencedRelation: "v_product_costs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_orders_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "v_product_stage_costs"
+            referencedColumns: ["base_id"]
+          },
+          {
+            foreignKeyName: "production_orders_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "v_product_stage_costs"
             referencedColumns: ["id"]
           },
         ]
@@ -2743,17 +3005,57 @@ export type Database = {
       v_product_branch_stock: {
         Row: {
           active: boolean | null
+          base_product_id: string | null
           branch_id: string | null
           branch_name: string | null
           category_id: string | null
           code: string | null
+          color: string | null
+          kind: string | null
+          model: string | null
           name: string | null
           product_id: string | null
           sale_price: number | null
           stock: number | null
           unit: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "products_base_product_id_fkey"
+            columns: ["base_product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "products_base_product_id_fkey"
+            columns: ["base_product_id"]
+            isOneToOne: false
+            referencedRelation: "v_product_assembly_costs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "products_base_product_id_fkey"
+            columns: ["base_product_id"]
+            isOneToOne: false
+            referencedRelation: "v_product_costs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "products_base_product_id_fkey"
+            columns: ["base_product_id"]
+            isOneToOne: false
+            referencedRelation: "v_product_stage_costs"
+            referencedColumns: ["base_id"]
+          },
+          {
+            foreignKeyName: "products_base_product_id_fkey"
+            columns: ["base_product_id"]
+            isOneToOne: false
+            referencedRelation: "v_product_stage_costs"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       v_product_costs: {
         Row: {
@@ -2770,14 +3072,75 @@ export type Database = {
         }
         Relationships: []
       }
+      v_product_stage_costs: {
+        Row: {
+          base_id: string | null
+          base_product_id: string | null
+          carpentry_actual: boolean | null
+          carpentry_planned_cost: number | null
+          carpentry_unit_cost: number | null
+          code: string | null
+          color: string | null
+          id: string | null
+          model: string | null
+          name: string | null
+          other_unit_cost: number | null
+          painted_qty: number | null
+          painting_unit_cost: number | null
+          sale_price: number | null
+          sanded_qty: number | null
+          total_unit_cost: number | null
+          unit_margin: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "products_base_product_id_fkey"
+            columns: ["base_product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "products_base_product_id_fkey"
+            columns: ["base_product_id"]
+            isOneToOne: false
+            referencedRelation: "v_product_assembly_costs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "products_base_product_id_fkey"
+            columns: ["base_product_id"]
+            isOneToOne: false
+            referencedRelation: "v_product_costs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "products_base_product_id_fkey"
+            columns: ["base_product_id"]
+            isOneToOne: false
+            referencedRelation: "v_product_stage_costs"
+            referencedColumns: ["base_id"]
+          },
+          {
+            foreignKeyName: "products_base_product_id_fkey"
+            columns: ["base_product_id"]
+            isOneToOne: false
+            referencedRelation: "v_product_stage_costs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       v_product_stock: {
         Row: {
           active: boolean | null
+          base_product_id: string | null
           branch_id: string | null
           category_id: string | null
           code: string | null
+          color: string | null
           id: string | null
           kind: string | null
+          model: string | null
           name: string | null
           opening_qty: number | null
           produced_qty: number | null
@@ -2788,6 +3151,155 @@ export type Database = {
           sold_qty: number | null
           stock: number | null
           unit: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "products_base_product_id_fkey"
+            columns: ["base_product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "products_base_product_id_fkey"
+            columns: ["base_product_id"]
+            isOneToOne: false
+            referencedRelation: "v_product_assembly_costs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "products_base_product_id_fkey"
+            columns: ["base_product_id"]
+            isOneToOne: false
+            referencedRelation: "v_product_costs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "products_base_product_id_fkey"
+            columns: ["base_product_id"]
+            isOneToOne: false
+            referencedRelation: "v_product_stage_costs"
+            referencedColumns: ["base_id"]
+          },
+          {
+            foreignKeyName: "products_base_product_id_fkey"
+            columns: ["base_product_id"]
+            isOneToOne: false
+            referencedRelation: "v_product_stage_costs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      v_production_order_costs: {
+        Row: {
+          branch_id: string | null
+          code: string | null
+          color: string | null
+          completed_at: string | null
+          date: string | null
+          department: string | null
+          id: string | null
+          material_cost: number | null
+          material_unit_cost: number | null
+          output_product_id: string | null
+          product_id: string | null
+          qty: number | null
+          stage: string | null
+          status: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "production_orders_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_orders_output_product_id_fkey"
+            columns: ["output_product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_orders_output_product_id_fkey"
+            columns: ["output_product_id"]
+            isOneToOne: false
+            referencedRelation: "v_product_assembly_costs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_orders_output_product_id_fkey"
+            columns: ["output_product_id"]
+            isOneToOne: false
+            referencedRelation: "v_product_costs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_orders_output_product_id_fkey"
+            columns: ["output_product_id"]
+            isOneToOne: false
+            referencedRelation: "v_product_stage_costs"
+            referencedColumns: ["base_id"]
+          },
+          {
+            foreignKeyName: "production_orders_output_product_id_fkey"
+            columns: ["output_product_id"]
+            isOneToOne: false
+            referencedRelation: "v_product_stage_costs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_orders_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_orders_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "v_product_assembly_costs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_orders_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "v_product_costs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_orders_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "v_product_stage_costs"
+            referencedColumns: ["base_id"]
+          },
+          {
+            foreignKeyName: "production_orders_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "v_product_stage_costs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      v_production_stage_stock: {
+        Row: {
+          active: boolean | null
+          branch_id: string | null
+          branch_name: string | null
+          code: string | null
+          in_carpentry: number | null
+          in_painting: number | null
+          model: string | null
+          name: string | null
+          product_id: string | null
+          ready_for_paint: number | null
+          size: string | null
         }
         Relationships: []
       }
@@ -2961,6 +3473,20 @@ export type Database = {
             columns: ["product_id"]
             isOneToOne: false
             referencedRelation: "v_product_costs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_invoice_lines_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "v_product_stage_costs"
+            referencedColumns: ["base_id"]
+          },
+          {
+            foreignKeyName: "sales_invoice_lines_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "v_product_stage_costs"
             referencedColumns: ["id"]
           },
           {
@@ -3161,6 +3687,10 @@ export type Database = {
       }
       assert_account_balance: { Args: { _account: string }; Returns: undefined }
       assert_material_stock: { Args: { _material: string }; Returns: undefined }
+      assert_paint_ready: {
+        Args: { _branch: string; _product: string }
+        Returns: undefined
+      }
       assert_product_bucket: {
         Args: { _branch: string; _product: string }
         Returns: undefined
@@ -3169,7 +3699,15 @@ export type Database = {
       can_delete: { Args: never; Returns: boolean }
       can_read: { Args: { _module: string }; Returns: boolean }
       can_write: { Args: { _module: string }; Returns: boolean }
+      complete_production_order: {
+        Args: { _order: string; _qty: number }
+        Returns: string
+      }
       download_business_backup: { Args: never; Returns: Json }
+      ensure_product_variant: {
+        Args: { _base: string; _color: string }
+        Returns: string
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -3248,6 +3786,20 @@ export type Database = {
           unit: string
         }[]
       }
+      product_variant_name: {
+        Args: { _color: string; _model: string; _name: string }
+        Returns: string
+      }
+      production_stage_rows: {
+        Args: never
+        Returns: {
+          branch_id: string
+          in_carpentry: number
+          in_painting: number
+          product_id: string
+          ready_for_paint: number
+        }[]
+      }
       recent_activity: {
         Args: { _since: string }
         Returns: {
@@ -3266,6 +3818,7 @@ export type Database = {
       save_product_costing: { Args: { p: Json }; Returns: undefined }
       save_product_full: { Args: { p: Json }; Returns: string }
       save_product_opening: { Args: { p: Json }; Returns: undefined }
+      save_production_order: { Args: { p: Json }; Returns: string }
       save_program_settings: { Args: { p: Json }; Returns: undefined }
       save_purchase_invoice: { Args: { p: Json }; Returns: string }
       save_sales_invoice: { Args: { p: Json }; Returns: string }

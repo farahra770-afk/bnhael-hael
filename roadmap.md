@@ -40,3 +40,9 @@
 - [x] Starter data re-applied and saved as a re-runnable script at `supabase/seed/starter-data.sql`. Verified in the database: program «برنامج بن هائل المحاسبي» / «ريال يمني», branch «الورشة», cash box «الصندوق الرئيسي», 6 units, 3 expense types, 4 material + 3 product categories, 3 customers, 1 supplier, 6 materials, 3 finished products with 9 recipe lines, 11 option values; all quantities and prices zero.
 - [ ] Owner account — waits on the user signing up at `/auth`; the first sign-up takes the administrator role. No test user was created, because that user would take the admin slot.
 - [ ] Settings save/readback, appointment against a real customer, and the end-to-end production/stock run — all need the owner session first.
+
+## 2026-11-23 — production & costing redesign (two departments)
+- [ ] Simplified product card: name + model (quick add) + optional size + branch; no color/wood/shape/type; BOM limited to carpentry/assembly/sanding stages
+- [ ] Two production departments: carpentry (cutting → assembly → sanding → "ready for painting") and painting (prep/sealer → painting → final finish → colored finished product «name - model - color»), partial completion
+- [ ] Four tracked balances (in carpentry, ready for painting, in painting, finished by color); painting qty cannot exceed ready balance; one sanded batch can be split across colors
+- [ ] Stage costing (carpentry materials/piece + painting materials/piece = finished piece cost); board, orders and reports filter by department, name search, model and color

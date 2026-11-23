@@ -5,20 +5,22 @@ import { toast } from "sonner";
 import { CrudPage } from "@/components/erp/CrudPage";
 import { Badge, NativeSelect, StatCard, StatGrid } from "@/components/erp/kit";
 import { Button } from "@/components/ui/button";
-import { errorMessage, useLookup, useRows, useSaveRow } from "@/lib/erp/db";
-import { branchField, dateField, notesField } from "@/lib/erp/fields";
-import { PRODUCTION_STATUSES, PRODUCTION_STATUS_LABEL, PRODUCTION_STATUS_TONE, STAGES } from "@/lib/erp/labels";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { CompleteOrderDialog, ProductionOrderDialog, StageBalanceCards } from "@/components/erp/ProductionOrderForm";
+import { db, errorMessage, useRows, type Row } from "@/lib/erp/db";
+import { PRODUCTION_STATUSES, PRODUCTION_STATUS_LABEL, PRODUCTION_STATUS_TONE } from "@/lib/erp/labels";
 import { money, qty, sum, toNum } from "@/lib/erp/format";
 import { useMe } from "@/hooks/use-me";
-import { PRODUCTION_PATHS, assemblyRequirements, isProductionTarget } from "@/lib/erp/production";
+import { baseLabel } from "@/lib/erp/production";
+import type { Department } from "@/lib/erp/stages";
 
 export const Route = createFileRoute("/_authenticated/production/orders")({
   head: () => ({
     meta: [
-      { title: "أوامر الإنتاج — المحاسب الذكي" },
-      { name: "description", content: "أوامر الإنتاج ضمن نظام المحاسب الذكي لإدارة المصنع والحسابات." },
-      { property: "og:title", content: "أوامر الإنتاج — المحاسب الذكي" },
-      { property: "og:description", content: "أوامر الإنتاج ضمن نظام المحاسب الذكي لإدارة المصنع والحسابات." },
+      { title: "أوامر الإنتاج: النجارة والدهان — المحاسب الذكي" },
+      { name: "description", content: "أوامر قسم النجارة والتجميع والصنفرة وأوامر قسم الدهان والتشطيب، مع الرصيد الجاهز للدهان وتكلفة كل مرحلة." },
+      { property: "og:title", content: "أوامر الإنتاج: النجارة والدهان — المحاسب الذكي" },
+      { property: "og:description", content: "أوامر قسم النجارة والتجميع والصنفرة وأوامر قسم الدهان والتشطيب، مع الرصيد الجاهز للدهان وتكلفة كل مرحلة." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -27,99 +29,90 @@ export const Route = createFileRoute("/_authenticated/production/orders")({
 });
 
 function Orders() {
-  const products = useLookup("products");
-  const costs = useRows("v_product_costs", { order: "code" }).data ?? [];
-  const costMap = new Map(costs.map((c) => [c.id, toNum(c.unit_cost)]));
-  const assemblyCosts = useRows("v_product_assembly_costs", { order: "code" }).data ?? [];
-  const assemblyCostMap = new Map(assemblyCosts.map((c) => [c.id, toNum(c.unit_cost)]));
-  const components = useRows("assembly_lines", { order: "created_at" }).data ?? [];
-  const stock = useRows("v_product_branch_stock", { order: "name" }).data ?? [];
-  const costOf = (r: Record<string, any>) => (r.production_path === "assembly" ? assemblyCostMap : costMap).get(r.product_id) ?? 0;
+  const products = useRows("products", { select: "id,name,model,kind", order: "name", ascending: true }).data ?? [];
+  const productMap = new Map(products.map((p) => [p.id, p]));
+  const costs = useRows("v_production_order_costs", { order: "date" }).data ?? [];
+  const costMap = new Map(costs.map((c) => [c.id, c]));
+  const options = useRows("product_options", { order: "name", ascending: true }).data ?? [];
+  const [department, setDepartment] = useState<Department>("carpentry");
   const [status, setStatus] = useState("");
-  const save = useSaveRow("production_orders");
+  const [model, setModel] = useState("");
+  const [color, setColor] = useState("");
+  const [editing, setEditing] = useState<Row | null | undefined>(undefined);
+  const [completing, setCompleting] = useState<Row | null>(null);
   const { can } = useMe();
+  const painting = department === "painting";
 
   return (
-    <CrudPage
-      title="أوامر الإنتاج"
-      subtitle=""
-      table="production_orders"
-      module="production"
-      newLabel="أمر إنتاج جديد"
-      order="date"
-      dateKey="date"
-      branchFilter
-      searchKeys={["code", "notes", "stage"]}
-      filterRows={(rows) => (status ? rows.filter((r) => r.status === status) : rows)}
-      toolbarExtra={<NativeSelect className="w-auto" value={status} onChange={setStatus} placeholder="كل الحالات" options={PRODUCTION_STATUSES} aria-label="الحالة" />}
-      stats={(rows) => (
-        <StatGrid cols={4}>
-          <StatCard label="أوامر قيد التنفيذ" tone="warning" value={rows.filter((r) => r.status === "in_progress" || r.status === "planned").length} />
-          <StatCard label="أوامر مكتملة" tone="success" value={rows.filter((r) => r.status === "completed").length} />
-          <StatCard label="كمية مكتملة" value={qty(sum(rows.filter((r) => r.status === "completed"), (r) => r.qty))} />
-          <StatCard label="التكلفة التقديرية" tone="gold" value={money(sum(rows.filter((r) => r.status !== "cancelled"), (r) => toNum(r.qty) * costOf(r)))} />
-        </StatGrid>
-      )}
-      rowActions={(row) =>
-        can("production") && row.status !== "completed" && row.status !== "cancelled" ? (
-          <Button
-            variant="ghost"
-            size="icon"
-            className="size-8 text-success"
-            title="اعتماد كمكتمل"
-            aria-label="اعتماد كمكتمل"
-            onClick={() =>
-              save.mutate(
-                { id: row.id, status: "completed" },
-                { onSuccess: () => toast.success(row.production_path === "assembly" ? "تم التجميع: خُصمت القطع وأُضيف المنتج التام للمخزن" : "تم التصنيع: خُصمت المواد وأُضيف الإنتاج للمخزن"), onError: (e) => toast.error(errorMessage(e)) },
-              )
-            }
-          >
-            <CheckCircle2 />
-          </Button>
-        ) : null
-      }
-      fields={[
-        dateField(),
-        { name: "production_path", label: "مسار الإنتاج", type: "select", options: PRODUCTION_PATHS, required: true, default: "direct" },
-        { name: "product_id", label: "المنتج", type: "ref", ref: "products", refSelect: "id,name,active,kind", refFilter: (r, v) => isProductionTarget(r, v.production_path), required: true },
-        { name: "qty", label: "الكمية", type: "number", required: true, min: 0.001 },
-        { name: "due_date", label: "موعد الإنجاز", type: "date" },
-        { name: "status", label: "الحالة", type: "select", options: PRODUCTION_STATUSES, required: true, default: "planned" },
-        { name: "stage", label: "المرحلة الحالية", type: "select", options: STAGES },
-        { ...branchField(true), label: "فرع الاستلام", help: "عند اكتمال الأمر تُضاف الكمية إلى مخزون هذا الفرع" },
-        { ...branchField(), name: "source_branch_id", label: "مخزن القطع النصف مصنعة", show: (v) => v.production_path === "assembly", help: "بدون فرع = المخزن العام" },
-        notesField(),
-      ]}
-      onFieldChange={(name, _value, values) => name === "production_path" ? { ...values, product_id: "", stage: values.production_path === "assembly" ? "التجميع" : "", source_branch_id: "" } : values}
-      formExtra={(v) =>
-        v.product_id ? (
-          <div className="mt-3 space-y-3 text-sm">
-            <p>التكلفة التقديرية للأمر: <b className="num">{money(toNum(v.qty) * costOf(v))}</b></p>
-            {v.production_path === "assembly" && <div className="overflow-x-auto">
-              <table className="w-full text-right"><thead><tr className="border-b"><th className="py-2">القطعة</th><th>المطلوب</th><th>المتاح بالمخزن</th></tr></thead><tbody>
-                {assemblyRequirements(components.filter((c) => c.product_id === v.product_id), v.qty, stock, v.source_branch_id ?? "").map((c) => <tr key={c.component_id} className="border-b"><td className="py-2">{products.get(c.component_id)}</td><td className="num">{qty(c.required)}</td><td className={c.required > c.available ? "num text-destructive" : "num text-success"}>{qty(c.available)}</td></tr>)}
-              </tbody></table>
-              {!components.some((c) => c.product_id === v.product_id) && <p role="alert" className="py-2 text-destructive">عرّف قطع التجميع في مكونات المنتج أولاً</p>}
-            </div>}
-          </div>
-        ) : null
-      }
-      columns={[
-        { key: "code", label: "الأمر", primary: true },
-        { key: "date", label: "التاريخ", type: "date" },
-        { key: "product_id", label: "المنتج", ref: products },
-        { key: "production_path", label: "المسار", render: (r) => r.production_path === "assembly" ? "تجميع" : "تصنيع مباشر" },
-        { key: "qty", label: "الكمية", type: "qty" },
-        { key: "due_date", label: "موعد الإنجاز", type: "date", hideOnMobile: true },
-        { key: "stage", label: "المرحلة", hideOnMobile: true },
-        {
-          key: "status",
-          label: "الحالة",
-          render: (r) => <Badge tone={PRODUCTION_STATUS_TONE[r.status]}>{PRODUCTION_STATUS_LABEL[r.status]}</Badge>,
-          csv: (r) => PRODUCTION_STATUS_LABEL[r.status],
-        },
-      ]}
-    />
+    <>
+      <Tabs value={department} onValueChange={(v) => setDepartment(v as Department)} dir="rtl" className="mb-3">
+        <TabsList className="h-auto flex-wrap">
+          <TabsTrigger value="carpentry">قسم النجارة والصنفرة</TabsTrigger>
+          <TabsTrigger value="painting">قسم الدهان والتشطيب</TabsTrigger>
+        </TabsList>
+      </Tabs>
+      <StageBalanceCards />
+      <CrudPage
+        key={department}
+        title={painting ? "أوامر الدهان والتشطيب" : "أوامر النجارة والتجميع والصنفرة"}
+        subtitle={painting ? "يُختار المنتج من الرصيد الجاهز للدهان مع لون الدفعة ومواد الدهان" : "عند إتمام الصنفرة تتحول الكمية تلقائياً إلى رصيد «جاهز للدهان»"}
+        table="production_orders"
+        module="production"
+        newLabel={painting ? "أمر دهان جديد" : "أمر نجارة جديد"}
+        onNew={() => setEditing(null)}
+        onEdit={async (row) => {
+          const { data, error } = await db.from("production_orders").select("*").eq("id", row.id).maybeSingle();
+          if (error || !data) return toast.error(error ? errorMessage(error) : "الأمر غير موجود");
+          setEditing(data as Row);
+        }}
+        order="date"
+        dateKey="date"
+        branchFilter
+        searchKeys={["code", "notes", "stage", "product_name", "color"]}
+        filterRows={(rows) =>
+          rows
+            .filter((r) => r.department === department)
+            .map((r): Row => ({ ...r, product_name: baseLabel(productMap.get(r.product_id)) }))
+            .filter((r) => (!status || r.status === status) && (!model || productMap.get(r.product_id)?.model === model) && (!color || r.color === color))
+        }
+        toolbarExtra={
+          <>
+            <NativeSelect className="w-auto" value={status} onChange={setStatus} placeholder="كل الحالات" options={PRODUCTION_STATUSES} aria-label="الحالة" />
+            <NativeSelect className="w-auto" value={model} onChange={setModel} placeholder="كل الموديلات" options={options.filter((o) => o.kind === "model").map((o) => ({ value: o.name, label: o.name }))} aria-label="الموديل" />
+            {painting && <NativeSelect className="w-auto" value={color} onChange={setColor} placeholder="كل الألوان" options={options.filter((o) => o.kind === "color").map((o) => ({ value: o.name, label: o.name }))} aria-label="اللون" />}
+          </>
+        }
+        stats={(rows) => (
+          <StatGrid cols={4}>
+            <StatCard label="أوامر مفتوحة" tone="warning" value={rows.filter((r) => r.status === "in_progress" || r.status === "planned").length} />
+            <StatCard label={painting ? "كمية قيد الدهان" : "كمية قيد النجارة"} value={qty(sum(rows.filter((r) => r.status === "in_progress" || r.status === "planned"), (r) => r.qty))} />
+            <StatCard label={painting ? "كمية مدهونة مكتملة" : "كمية أتمّت الصنفرة"} tone="success" value={qty(sum(rows.filter((r) => r.status === "completed"), (r) => r.qty))} />
+            <StatCard label={painting ? "مواد الدهان المصروفة" : "مواد النجارة المصروفة"} tone="gold" value={money(sum(rows, (r) => costMap.get(r.id)?.material_cost))} />
+          </StatGrid>
+        )}
+        rowActions={(row) =>
+          can("production") && row.status !== "completed" && row.status !== "cancelled" ? (
+            <Button variant="ghost" size="icon" className="size-8 text-success" title={painting ? "اعتماد اكتمال الدهان" : "اعتماد إتمام الصنفرة"} aria-label={painting ? "اعتماد اكتمال الدهان" : "اعتماد إتمام الصنفرة"} onClick={() => setCompleting(row)}>
+              <CheckCircle2 />
+            </Button>
+          ) : null
+        }
+        fields={[]}
+        columns={[
+          { key: "code", label: "الأمر", primary: true },
+          { key: "date", label: "التاريخ", type: "date" },
+          { key: "product_name", label: "الصنف - الموديل" },
+          ...(painting ? [{ key: "color", label: "اللون", render: (r: Row) => <Badge tone="gold">{r.color}</Badge>, csv: (r: Row) => r.color ?? "" }] : []),
+          { key: "qty", label: "الكمية", type: "qty" },
+          { key: "stage", label: "المرحلة", render: (r) => r.stage || "—", csv: (r) => r.stage ?? "" },
+          { key: "status", label: "الحالة", render: (r) => <Badge tone={PRODUCTION_STATUS_TONE[r.status]}>{PRODUCTION_STATUS_LABEL[r.status]}</Badge>, csv: (r) => PRODUCTION_STATUS_LABEL[r.status] ?? "" },
+          { key: "material_cost", label: "المواد المصروفة", render: (r) => <span className="num">{money(costMap.get(r.id)?.material_cost)}</span>, csv: (r) => toNum(costMap.get(r.id)?.material_cost) },
+          { key: "unit_cost", label: painting ? "تكلفة الدهان/قطعة" : "تكلفة النجارة/قطعة", render: (r) => <span className="num">{money(costMap.get(r.id)?.material_unit_cost)}</span>, csv: (r) => toNum(costMap.get(r.id)?.material_unit_cost) },
+          { key: "due_date", label: "موعد الإنجاز", type: "date" },
+        ]}
+      />
+      {editing !== undefined && <ProductionOrderDialog department={department} order={editing} onClose={() => setEditing(undefined)} />}
+      {completing && <CompleteOrderDialog order={completing} onClose={() => setCompleting(null)} />}
+    </>
   );
 }
