@@ -1,0 +1,36 @@
+# Project roadmap
+
+## Done
+- [x] Comprehensive audit (2026-11-13, deep scan returned 2026-11-17): 79 tests passed in 15 files; 47 authenticated screens opened on desktop without runtime/HTTP errors; all content-route metadata present. Mobile 411×601 checks found page overflow only on production board. Calculator total 1,230 and invalid discount verified; management notification feed opened without errors; business backup downloaded and parsed with 38 tables. Basic security checks passed; deep scan reported one warning: public.has_role permits checking another known user UUID's role. No corrective changes were made as part of this audit.
+- [x] Clear copied Drizzle migrations and rescaffold an empty migration set for this project's database. Verified: `drizzle/migrations` holds no `.sql` files, `meta/_journal.json` has `entries: []`, `drizzle/schema.ts` is the blank placeholder, no stray SQL or other migration folders exist, the database's Drizzle journal table has 0 applied rows, and the migration-history inspection reports no findings.
+
+## Open
+- [x] Home screen redesigned to the user's navy/gold reference: navy header with gold curve, cash/suppliers/customers/stock cards, financial summary with estimated net profit, 6-month sales chart with month-over-month change, 8-section grid, alerts, today's movements, navy bottom bar with gold "+" quick-add. Verified with an admin test session at 411px and 1280px: no console errors, no horizontal overflow; 86 tests pass.
+- [x] Close cross-user role disclosure, enforce authenticated module read/write checks at the database boundary, and run rollback-only authorization regression tests. Verified 2026-11-17: `public.has_role` is now `SELECT auth.uid() IS NOT NULL AND _user_id = auth.uid() AND EXISTS (...)`, so probing another user's role returns false; all 8 `save_*` functions begin with `IF NOT public.can_write(...)`; `can_read`/`can_write`/`can_delete`/`has_role` are not executable by `anon`. The 7 live authorization tests are skipped until a real account exists (0 auth users after the remix).
+- [x] Add sales-scoped customer appointment/collection radar, local measurements calculator and manual WhatsApp sharing. Verified authenticated estimator calculation (1,230), draft opening, mobile layout, appointment form and loaded radar; calculation/permissions/activity tests pass. Appointments included in reset and backup.
+- [ ] Save/read an appointment against a real customer — no customers exist yet; awaiting first customer entry. No test business records were added.
+- [x] Manager monitoring notifications for registrations, additions, changes and deletes; role-checked activity feed and full audit link.
+- [x] Restrict sensitive dashboard monetary data to admin and general manager; operational shortcuts, stock and production remain role-scoped.
+- [x] Editable program name and offline-safe logo, sidebar/print branding and browser favicon.
+- [x] Phone installation control added; existing manifest/icons and preview worker guards verified, offline outbox tests passed.
+- [x] Downloadable admin/manager business-data backups, with explicit exclusion of passwords and item-image files.
+- [x] Authenticated management notifications and backup download — verified with the requesting user's session; six auth users and one administrator exist as of the audit.
+- [ ] Settings save/readback — not exercised; audit did not change the owner's settings.
+- [ ] Published-app installation and offline cold-start verification — requires a published app and device installation; not verified in preview.
+- [x] Separate semi-finished stock from sales and finished-goods inventory.
+- [x] Add atomic assembly recipes and orders with stock safety and direct raw-material production.
+- [x] Verify product-kind filters, assembly quantities, direct-production selection, and validation with automated tests; applied schema confirmed and preview builds cleanly.
+- [ ] End-to-end production, assembly and stock reversal with real workshop inputs — materials, products and production orders were empty at audit; no sample business records were added.
+- [ ] Remaining remix setup steps — the user's message listed action 1 and appears to have been cut off; awaiting the rest of the list.
+- [x] Starter data added 2026-11-17: settings (temporary name «المحاسب الذكي», ريال يمني), branch BR-0001 «الفرع الرئيسي», cash box ACC-0001, 6 units, 3 expense types, 4 material and 3 product categories, walk-in customer + 2 example customers, 1 example supplier, 6 materials and 3 finished products with 9 recipe lines (stock and prices zero).
+- [ ] Owner account — waits on the user signing up. Restored the missing sign-up trigger (on_auth_user_created → handle_new_user) so the first sign-up becomes administrator; not exercised with a test user because that user would take the admin slot.
+- [x] Rename branch — verified 2026-11-17: settings.company_name is «برنامج بن هائل المحاسبي» and branch BR-0001 is «الورشة»; logo is uploaded by the owner in Settings.
+- [ ] (history) Create the first owner account, one branch, program name/logo, and starter customers/materials/products. Verified 2026-11-17: the remix copied the schema but no data — 0 auth users, 0 profiles, 0 user_roles, 0 branches, 0 settings, and 0 customers/materials/products/invoices, so nobody can sign in. This blocks the live authorization tests, the appointment-vs-customer check, and the end-to-end production/stock check.
+
+## 2026-11-18 request — products, materials, shortcuts, notifications, users
+- [x] Product classification (products list filters by wood/model/shape/color; sales report best-sellers by product/type/wood/model/shape/color): type (category) → wood → model (e.g. 6 doors) → shape → color; managed option lists; create several colors at once; best-sellers by type/wood/model/shape/color
+- [x] Materials packaging: purchase in carton/packet/piece with conversions, stock shown in packs; "exact" vs "bulk" (glue, nails) materials with manual store issues
+- [x] Quick "+ new" buttons beside customer/supplier/material/category/unit pickers in invoices and forms
+- [x] Notifications bell only for admin, general manager and accountant
+- [x] Every user can change their own password (side menu button; verified dialog opens)
+- [x] Admin: online now / last seen, one permissions window (roles + screens), reset a user's password, delete user (not self, not last admin). Verified 2026-11-21 with a test admin: role grant, reset and delete of a trial employee all worked
