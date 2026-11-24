@@ -15,6 +15,20 @@
       "when": 1795440672566,
       "tag": "0001_stock_views_variant_columns",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795502493640,
+      "tag": "0002_showroom_tradein_services_custom_orders",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795502562267,
+      "tag": "0003_stock_rules_refinish_locations",
+      "breakpoints": true
     }
   ]
 }

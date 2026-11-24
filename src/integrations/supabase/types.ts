@@ -356,6 +356,7 @@ export type Database = {
           created_at: string
           created_by: string | null
           id: string
+          kind: string
           manager_name: string | null
           name: string
           phone: string | null
@@ -367,6 +368,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           id?: string
+          kind?: string
           manager_name?: string | null
           name: string
           phone?: string | null
@@ -378,6 +380,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           id?: string
+          kind?: string
           manager_name?: string | null
           name?: string
           phone?: string | null
@@ -399,6 +402,85 @@ export type Database = {
           prefix?: string
         }
         Relationships: []
+      }
+      custom_orders: {
+        Row: {
+          branch_id: string | null
+          code: string | null
+          color: string | null
+          created_at: string
+          created_by: string | null
+          customer_id: string
+          date: string
+          delivery_date: string | null
+          id: string
+          measurements: string | null
+          notes: string | null
+          specs: string | null
+          status: string
+          title: string
+          total_price: number
+          updated_at: string
+        }
+        Insert: {
+          branch_id?: string | null
+          code?: string | null
+          color?: string | null
+          created_at?: string
+          created_by?: string | null
+          customer_id: string
+          date?: string
+          delivery_date?: string | null
+          id?: string
+          measurements?: string | null
+          notes?: string | null
+          specs?: string | null
+          status?: string
+          title: string
+          total_price?: number
+          updated_at?: string
+        }
+        Update: {
+          branch_id?: string | null
+          code?: string | null
+          color?: string | null
+          created_at?: string
+          created_by?: string | null
+          customer_id?: string
+          date?: string
+          delivery_date?: string | null
+          id?: string
+          measurements?: string | null
+          notes?: string | null
+          specs?: string | null
+          status?: string
+          title?: string
+          total_price?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "custom_orders_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "custom_orders_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "custom_orders_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "v_customer_balances"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       customer_appointments: {
         Row: {
@@ -487,6 +569,7 @@ export type Database = {
           code: string | null
           created_at: string
           created_by: string | null
+          custom_order_id: string | null
           customer_id: string
           date: string
           id: string
@@ -500,6 +583,7 @@ export type Database = {
           code?: string | null
           created_at?: string
           created_by?: string | null
+          custom_order_id?: string | null
           customer_id: string
           date?: string
           id?: string
@@ -513,6 +597,7 @@ export type Database = {
           code?: string | null
           created_at?: string
           created_by?: string | null
+          custom_order_id?: string | null
           customer_id?: string
           date?: string
           id?: string
@@ -526,6 +611,13 @@ export type Database = {
             columns: ["account_id"]
             isOneToOne: false
             referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "customer_receipts_custom_order_id_fkey"
+            columns: ["custom_order_id"]
+            isOneToOne: false
+            referencedRelation: "custom_orders"
             referencedColumns: ["id"]
           },
           {
@@ -1282,6 +1374,7 @@ export type Database = {
           production_path: string
           qty: number
           source_branch_id: string | null
+          source_product_id: string | null
           stage: string | null
           status: string
           updated_at: string
@@ -1304,6 +1397,7 @@ export type Database = {
           production_path?: string
           qty: number
           source_branch_id?: string | null
+          source_product_id?: string | null
           stage?: string | null
           status?: string
           updated_at?: string
@@ -1326,6 +1420,7 @@ export type Database = {
           production_path?: string
           qty?: number
           source_branch_id?: string | null
+          source_product_id?: string | null
           stage?: string | null
           status?: string
           updated_at?: string
@@ -1427,6 +1522,41 @@ export type Database = {
             columns: ["source_branch_id"]
             isOneToOne: false
             referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_orders_source_product_id_fkey"
+            columns: ["source_product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_orders_source_product_id_fkey"
+            columns: ["source_product_id"]
+            isOneToOne: false
+            referencedRelation: "v_product_assembly_costs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_orders_source_product_id_fkey"
+            columns: ["source_product_id"]
+            isOneToOne: false
+            referencedRelation: "v_product_costs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_orders_source_product_id_fkey"
+            columns: ["source_product_id"]
+            isOneToOne: false
+            referencedRelation: "v_product_stage_costs"
+            referencedColumns: ["base_id"]
+          },
+          {
+            foreignKeyName: "production_orders_source_product_id_fkey"
+            columns: ["source_product_id"]
+            isOneToOne: false
+            referencedRelation: "v_product_stage_costs"
             referencedColumns: ["id"]
           },
         ]
@@ -1833,6 +1963,27 @@ export type Database = {
           },
         ]
       }
+      request_keys: {
+        Row: {
+          created_at: string
+          key: string
+          txid: number
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          key: string
+          txid?: number
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          key?: string
+          txid?: number
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       sales_invoice_lines: {
         Row: {
           created_at: string
@@ -1843,6 +1994,7 @@ export type Database = {
           price: number
           product_id: string
           qty: number
+          source_branch_id: string | null
         }
         Insert: {
           created_at?: string
@@ -1853,6 +2005,7 @@ export type Database = {
           price?: number
           product_id: string
           qty: number
+          source_branch_id?: string | null
         }
         Update: {
           created_at?: string
@@ -1863,6 +2016,7 @@ export type Database = {
           price?: number
           product_id?: string
           qty?: number
+          source_branch_id?: string | null
         }
         Relationships: [
           {
@@ -1914,6 +2068,13 @@ export type Database = {
             referencedRelation: "v_product_stage_costs"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "sales_invoice_lines_source_branch_id_fkey"
+            columns: ["source_branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
         ]
       }
       sales_invoices: {
@@ -1934,6 +2095,8 @@ export type Database = {
           status: string
           subtotal: number
           total: number | null
+          trade_in_amount: number
+          trade_in_description: string | null
           updated_at: string
         }
         Insert: {
@@ -1953,6 +2116,8 @@ export type Database = {
           status?: string
           subtotal?: number
           total?: number | null
+          trade_in_amount?: number
+          trade_in_description?: string | null
           updated_at?: string
         }
         Update: {
@@ -1972,6 +2137,8 @@ export type Database = {
           status?: string
           subtotal?: number
           total?: number | null
+          trade_in_amount?: number
+          trade_in_description?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -2001,6 +2168,61 @@ export type Database = {
             columns: ["customer_id"]
             isOneToOne: false
             referencedRelation: "v_customer_balances"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sales_material_lines: {
+        Row: {
+          created_at: string
+          id: string
+          invoice_id: string
+          line_total: number | null
+          material_id: string
+          price: number
+          qty: number
+          unit_cost: number
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          invoice_id: string
+          line_total?: number | null
+          material_id: string
+          price?: number
+          qty: number
+          unit_cost?: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          invoice_id?: string
+          line_total?: number | null
+          material_id?: string
+          price?: number
+          qty?: number
+          unit_cost?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sales_material_lines_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "sales_invoices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_material_lines_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "v_sales_invoices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_material_lines_material_id_fkey"
+            columns: ["material_id"]
+            isOneToOne: false
+            referencedRelation: "materials"
             referencedColumns: ["id"]
           },
         ]
@@ -2126,6 +2348,196 @@ export type Database = {
             columns: ["refund_account_id"]
             isOneToOne: false
             referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sales_service_lines: {
+        Row: {
+          amount: number
+          cost: number
+          created_at: string
+          description: string
+          id: string
+          invoice_id: string
+          service_order_id: string | null
+        }
+        Insert: {
+          amount?: number
+          cost?: number
+          created_at?: string
+          description: string
+          id?: string
+          invoice_id: string
+          service_order_id?: string | null
+        }
+        Update: {
+          amount?: number
+          cost?: number
+          created_at?: string
+          description?: string
+          id?: string
+          invoice_id?: string
+          service_order_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sales_service_lines_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "sales_invoices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_service_lines_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "v_sales_invoices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_service_lines_service_order_id_fkey"
+            columns: ["service_order_id"]
+            isOneToOne: false
+            referencedRelation: "service_orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      service_order_materials: {
+        Row: {
+          created_at: string
+          id: string
+          material_id: string
+          order_id: string
+          qty: number
+          unit_cost: number
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          material_id: string
+          order_id: string
+          qty: number
+          unit_cost?: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          material_id?: string
+          order_id?: string
+          qty?: number
+          unit_cost?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "service_order_materials_material_id_fkey"
+            columns: ["material_id"]
+            isOneToOne: false
+            referencedRelation: "materials"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_order_materials_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "service_orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      service_orders: {
+        Row: {
+          branch_id: string | null
+          code: string | null
+          created_at: string
+          created_by: string | null
+          customer_id: string
+          date: string
+          delivery_date: string | null
+          id: string
+          invoice_id: string | null
+          item_description: string
+          kind: string
+          labor_cost: number
+          notes: string | null
+          price: number
+          status: string
+          updated_at: string
+          work_description: string | null
+        }
+        Insert: {
+          branch_id?: string | null
+          code?: string | null
+          created_at?: string
+          created_by?: string | null
+          customer_id: string
+          date?: string
+          delivery_date?: string | null
+          id?: string
+          invoice_id?: string | null
+          item_description: string
+          kind?: string
+          labor_cost?: number
+          notes?: string | null
+          price?: number
+          status?: string
+          updated_at?: string
+          work_description?: string | null
+        }
+        Update: {
+          branch_id?: string | null
+          code?: string | null
+          created_at?: string
+          created_by?: string | null
+          customer_id?: string
+          date?: string
+          delivery_date?: string | null
+          id?: string
+          invoice_id?: string | null
+          item_description?: string
+          kind?: string
+          labor_cost?: number
+          notes?: string | null
+          price?: number
+          status?: string
+          updated_at?: string
+          work_description?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "service_orders_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_orders_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_orders_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "v_customer_balances"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_orders_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "sales_invoices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_orders_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "v_sales_invoices"
             referencedColumns: ["id"]
           },
         ]
@@ -2380,6 +2792,93 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      used_items: {
+        Row: {
+          agreed_price: number
+          branch_id: string | null
+          code: string | null
+          created_at: string
+          created_by: string | null
+          customer_id: string | null
+          date: string
+          description: string
+          id: string
+          invoice_id: string | null
+          notes: string | null
+          sale_price: number | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          agreed_price?: number
+          branch_id?: string | null
+          code?: string | null
+          created_at?: string
+          created_by?: string | null
+          customer_id?: string | null
+          date?: string
+          description: string
+          id?: string
+          invoice_id?: string | null
+          notes?: string | null
+          sale_price?: number | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          agreed_price?: number
+          branch_id?: string | null
+          code?: string | null
+          created_at?: string
+          created_by?: string | null
+          customer_id?: string | null
+          date?: string
+          description?: string
+          id?: string
+          invoice_id?: string | null
+          notes?: string | null
+          sale_price?: number | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "used_items_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "used_items_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "used_items_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "v_customer_balances"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "used_items_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: true
+            referencedRelation: "sales_invoices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "used_items_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: true
+            referencedRelation: "v_sales_invoices"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       user_page_blocks: {
         Row: {

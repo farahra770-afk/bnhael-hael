@@ -46,3 +46,27 @@
 - [ ] Two production departments: carpentry (cutting → assembly → sanding → "ready for painting") and painting (prep/sealer → painting → final finish → colored finished product «name - model - color»), partial completion
 - [ ] Four tracked balances (in carpentry, ready for painting, in painting, finished by color); painting qty cannot exceed ready balance; one sanded batch can be split across colors
 - [ ] Stage costing (carpentry materials/piece + painting materials/piece = finished piece cost); board, orders and reports filter by department, name search, model and color
+
+## 2026-11-24 request — reports, showroom, Excel, duplicates/offline, furniture trade tools
+- [ ] 1a Production report: stage cost split (carpentry/assembly/sanding/painting) + model and color filters
+- [ ] 1b Inventory + opening balances: base/uncolored and ready-for-painting vs colored finished goods
+- [ ] 1c Fix: editing a colored product keeps its notes
+- [ ] 2a Showroom vs back workshop stock per finished product
+- [ ] 2b One-click transfer of a quantity between showroom and workshop
+- [ ] 2c Sales screen shows showroom/workshop availability and lets the user pick the source per line
+- [ ] 3a Import materials and products from Excel/CSV with blank template, column/data validation, duplicate-name block
+- [ ] 3b Export lists and reports to formatted Excel
+- [ ] 4a Save buttons lock with a spinner while saving
+- [ ] 4b Idempotency key per form: duplicates rejected with a clear warning
+- [ ] 4c Offline saves appear immediately as "معلّق للمزامنة" and upload safely when back online
+- [ ] 5a Trade-in on sales invoice (old item bought as offset, goes to used/refurbish store, customer pays the difference)
+- [ ] 5b Sell raw materials / spare parts on sales invoices (deduct raw stock, profit)
+- [ ] 5c Maintenance & renovation orders (materials + labor, service invoice, no stock ownership)
+- [ ] 5d Refinish / recolor a painted product (old color out, paint materials, new color in)
+- [ ] 5e Custom-made orders with deposit, measurements, delivery date, status, printable receipt (internal only)
+
+### Progress 2026-11-24 (stopped: workspace credits ran out)
+- [x] Database step 1 applied: showroom/workshop location kind, per-line sale source, trade-in columns, sold-material lines, service lines, maintenance orders + materials, used/refurbish store, custom orders + deposit link, refinish source on painting orders, duplicate-request key table (all with access rules).
+- [x] Database step 2 applied: stock rules use the sold line's location, subtract refinish/sold/service materials; base opening stock counts as ready-for-painting; refinish validation; partial completion keeps refinish link.
+- [ ] Database step 3 NOT applied yet — saved in .lovable/pending-sql/ (new invoice save with materials/services/trade-in/location, ledger + invoice views, maintenance/custom-order save functions, service invoice, duplicate-key guard triggers, reset + backup lists). Apply byte-for-byte next session.
+- [ ] All screen work for items 1a–5e (reports, inventory, showroom transfer, sales screen, Excel import/export, save locks, pending-sync rows, trade-in/materials/services on invoices, maintenance, refinish, custom orders) — not started.
