@@ -29,6 +29,13 @@
       "when": 1795502562267,
       "tag": "0003_stock_rules_refinish_locations",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795592570143,
+      "tag": "0004_sales_services_custom_idempotency",
+      "breakpoints": true
     }
   ]
 }
