@@ -46,7 +46,7 @@ const READ_ACCESS: Record<AppRole, Module[]> = {
   storekeeper: ["production", "purchases"],
 };
 
-const SALES_PAGES = ["/sales/quick", "/sales/invoices", "/customers", "/customer-receipts", "/sales/orders", "/sales/radar", "/sales/appointments", "/sales/estimator"];
+const SALES_PAGES = ["/sales/quick", "/sales/invoices", "/customers", "/customer-receipts", "/sales/orders", "/sales/radar", "/sales/appointments", "/sales/estimator", "/sales/used-items", "/sales/services", "/sales/custom-orders"];
 const SALES_GROUP = [...SALES_PAGES, "/sales/returns", "/inventory", "/inventory/transfers", "/reports/sales", "/reports/customers"];
 const PURCHASES_GROUP = [
   "/purchases/invoices",

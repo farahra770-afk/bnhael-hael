@@ -23,6 +23,9 @@ export const NAV: NavGroup[] = [
     items: [
       { to: "/sales/quick", label: "البيع السريع" },
       { to: "/sales/invoices", label: "فواتير البيع" },
+      { to: "/sales/custom-orders", label: "طلبيات التفصيل الخاص والعربون" },
+      { to: "/sales/services", label: "الصيانة والتجديد" },
+      { to: "/sales/used-items", label: "مخزن المستعمل والتجديد" },
       { to: "/customers", label: "العملاء" },
       { to: "/customer-receipts", label: "سندات قبض العملاء" },
       { to: "/sales/orders", label: "طلبيات العملاء" },

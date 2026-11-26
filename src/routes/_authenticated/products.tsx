@@ -248,7 +248,11 @@ function ColoredProducts() {
             can("production")
               ? (row) => (
                   <>
-                    <Button variant="ghost" size="icon" className="size-8" aria-label="تعديل" onClick={() => setEditing({ id: row.id, sale_price: toNum(row.sale_price), active: row.active !== false, image_url: productMap.get(row.id)?.image_url ?? "", notes: "" , name: row.name })}>
+                    <Button variant="ghost" size="icon" className="size-8" aria-label="تعديل" onClick={async () => {
+                      const { data, error } = await db.from("products").select("id,name,sale_price,active,image_url,notes").eq("id", row.id).maybeSingle();
+                      if (error || !data) return void toast.error(error ? errorMessage(error) : "المنتج غير موجود");
+                      setEditing({ ...data, sale_price: toNum(data.sale_price), active: data.active !== false, image_url: data.image_url ?? "", notes: data.notes ?? "" });
+                    }}>
                       <Pencil />
                     </Button>
                     {canDelete && (

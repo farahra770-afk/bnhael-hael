@@ -13,7 +13,7 @@ import { LineItems, TotalsBox, linesTotal, newLine, type Line } from "@/componen
 import { useDeleteFlow } from "@/components/erp/CrudPage";
 import { db, errorMessage, useRows, useRpc, type Row } from "@/lib/erp/db";
 import { fmtDate, inRange, money, qty, sum, today, toNum } from "@/lib/erp/format";
-import { SALE_STATUSES, SALE_STATUS_LABEL, SALE_STATUS_TONE, SALE_TYPES, SALE_TYPE_LABEL, accountLabel } from "@/lib/erp/labels";
+import { BRANCH_KIND_LABEL, SALE_STATUSES, SALE_STATUS_LABEL, SALE_STATUS_TONE, SALE_TYPES, SALE_TYPE_LABEL, accountLabel } from "@/lib/erp/labels";
 import { useMe, useSettings } from "@/hooks/use-me";
 import { isSellable } from "@/lib/erp/production";
 import { ProgramLogo } from "@/components/erp/ProgramLogo";
@@ -32,6 +32,13 @@ export const Route = createFileRoute("/_authenticated/sales/invoices")({
   }),
   component: SalesInvoices,
 });
+
+type MatLine = { key: string; material_id: string; qty: string; price: string };
+type SvcLine = { key: string; description: string; amount: string; cost: string };
+type Editor = { header: Header; lines: Line[]; sources: Record<string, string>; materials: MatLine[]; services: SvcLine[]; tradeDesc: string; tradeAmount: string };
+const newMat = (): MatLine => ({ key: crypto.randomUUID(), material_id: "", qty: "1", price: "" });
+const newSvc = (): SvcLine => ({ key: crypto.randomUUID(), description: "", amount: "", cost: "" });
+const blankEditor = (): Editor => ({ header: emptyHeader(), lines: [newLine()], sources: {}, materials: [], services: [], tradeDesc: "", tradeAmount: "" });
 
 type Header = {
   id?: string;
@@ -73,7 +80,7 @@ function SalesInvoices() {
   });
   const [branch, setBranch] = useState("");
   const [type, setType] = useState("");
-  const [editor, setEditor] = useState<{ header: Header; lines: Line[] } | null>(null);
+  const [editor, setEditor] = useState<Editor | null>(null);
   const [printing, setPrinting] = useState<Row | null>(null);
   const del = useDeleteFlow("sales_invoices");
 
@@ -90,9 +97,11 @@ function SalesInvoices() {
   const active = rows.filter((r) => r.status !== "cancelled");
 
   async function openEdit(row: Row) {
-    const [{ data: inv, error }, { data: lines }] = await Promise.all([
+    const [{ data: inv, error }, { data: lines }, { data: mats }, { data: svcs }] = await Promise.all([
       db.from("sales_invoices").select("*").eq("id", row.id).single(),
       db.from("sales_invoice_lines").select("*").eq("invoice_id", row.id).order("created_at"),
+      db.from("sales_material_lines").select("*").eq("invoice_id", row.id).order("created_at"),
+      db.from("sales_service_lines").select("*").eq("invoice_id", row.id).order("created_at"),
     ]);
     if (error || !inv) return toast.error(errorMessage(error));
     setEditor({
@@ -111,6 +120,11 @@ function SalesInvoices() {
         notes: inv.notes ?? "",
       },
       lines: (lines ?? []).map((l: Row) => ({ key: l.id, item_id: l.product_id, qty: String(l.qty), price: String(l.price) })),
+      sources: Object.fromEntries((lines ?? []).filter((l: Row) => l.source_branch_id).map((l: Row) => [l.id, l.source_branch_id])),
+      materials: (mats ?? []).map((l: Row) => ({ key: l.id, material_id: l.material_id, qty: String(l.qty), price: String(l.price) })),
+      services: (svcs ?? []).map((l: Row) => ({ key: l.id, description: l.description, amount: String(l.amount), cost: String(l.cost) })),
+      tradeDesc: inv.trade_in_description ?? "",
+      tradeAmount: toNum(inv.trade_in_amount) ? String(inv.trade_in_amount) : "",
     });
   }
 
@@ -121,7 +135,7 @@ function SalesInvoices() {
         subtitle="البيع الجاهز يُخصم من المخزون فوراً، وعربون الطلب يُخصم عند التسليم"
         actions={
           writable && (
-            <Button variant="gold" onClick={() => setEditor({ header: emptyHeader(), lines: [newLine()] })}>
+            <Button variant="gold" onClick={() => setEditor(blankEditor())}>
               <Plus /> فاتورة بيع جديدة
             </Button>
           )
@@ -177,34 +191,56 @@ function SalesInvoices() {
   );
 }
 
-function InvoiceEditor({ initial, onClose }: { initial: { header: Header; lines: Line[] }; onClose: () => void }) {
+function InvoiceEditor({ initial, onClose }: { initial: Editor; onClose: () => void }) {
   const [h, setH] = useState<Header>(initial.header);
   const [lines, setLines] = useState<Line[]>(initial.lines);
+  const [sources, setSources] = useState<Record<string, string>>(initial.sources);
+  const [mats, setMats] = useState<MatLine[]>(initial.materials);
+  const [svcs, setSvcs] = useState<SvcLine[]>(initial.services);
+  const [trade, setTrade] = useState(!!toNum(initial.tradeAmount));
+  const [tradeDesc, setTradeDesc] = useState(initial.tradeDesc);
+  const [tradeAmount, setTradeAmount] = useState(initial.tradeAmount);
+  const materialStock = useRows("v_material_stock", { order: "name", ascending: true }).data ?? [];
+  const matMap = new Map(materialStock.map((m) => [m.id, m]));
+  const productNames = new Map((useRows("products", { select: "id,name", order: "name", ascending: true }).data ?? []).map((p) => [p.id, p.name]));
+  const stockAt = (productId: string, branchId: string) => toNum(branchStock.find((s) => s.product_id === productId && (s.branch_id ?? "") === branchId)?.stock);
+  const branchKind = (b: Row) => (BRANCH_KIND_LABEL[b.kind] && b.kind !== "other" ? ` (${BRANCH_KIND_LABEL[b.kind]})` : "");
   const save = useRpc<{ p: Row }>("save_sales_invoice");
   const branchList = (useRows("branches", { order: "name", ascending: true }).data ?? []).filter((b) => b.active !== false);
   const branchStock = useRows("v_product_branch_stock", { order: "name", ascending: true }).data ?? [];
   const stockIn = (productId: string) =>
     toNum(branchStock.find((s) => s.product_id === productId && (s.branch_id ?? "") === (h.branch_id ?? ""))?.stock);
   const set = (k: keyof Header, v: string) => setH((x) => ({ ...x, [k]: v }));
-  const subtotal = linesTotal(lines);
+  const matTotal = mats.reduce((a, l) => a + toNum(l.qty) * toNum(l.price), 0);
+  const svcTotal = svcs.reduce((a, l) => a + toNum(l.amount), 0);
+  const subtotal = linesTotal(lines) + matTotal + svcTotal;
   const net = subtotal - toNum(h.discount);
-  const remaining = net - toNum(h.paid);
+  const tradeValue = trade ? toNum(tradeAmount) : 0;
+  const remaining = net - tradeValue - toNum(h.paid);
 
   function submit() {
     if (branchList.length > 0 && !h.branch_id) return toast.error("اختر الفرع الذي تُباع منه البضاعة");
     if (!h.customer_id) return toast.error("اختر العميل");
     const valid = lines.filter((l) => l.item_id);
-    if (valid.length === 0) return toast.error("أضف منتجاً واحداً على الأقل");
-    if (valid.some((l) => toNum(l.qty) <= 0)) return toast.error("الكمية يجب أن تكون أكبر من صفر");
+    const validMats = mats.filter((l) => l.material_id);
+    const validSvcs = svcs.filter((l) => l.description.trim() || toNum(l.amount));
+    if (valid.length + validMats.length + validSvcs.length === 0) return toast.error("أضف منتجاً أو مادة أو خدمة واحدة على الأقل");
+    if (valid.some((l) => toNum(l.qty) <= 0) || validMats.some((l) => toNum(l.qty) <= 0)) return toast.error("الكمية يجب أن تكون أكبر من صفر");
+    if (validSvcs.some((l) => !l.description.trim())) return toast.error("اكتب وصف كل خدمة");
     if (toNum(h.discount) > subtotal) return toast.error("الخصم أكبر من إجمالي الفاتورة");
-    if (toNum(h.paid) > net) return toast.error("المبلغ الواصل أكبر من صافي الفاتورة");
+    if (trade && (!tradeDesc.trim() || tradeValue <= 0)) return toast.error("اكتب وصف القطعة المستبدلة وقيمتها");
+    if (tradeValue + toNum(h.paid) > net) return toast.error("الواصل مع قيمة القطعة المستبدلة أكبر من صافي الفاتورة");
     if (toNum(h.paid) > 0 && !h.account_id) return toast.error("اختر الصندوق الذي استُلم فيه المبلغ الواصل");
     save.mutate(
       {
         p: {
           ...h,
           account_id: toNum(h.paid) > 0 ? h.account_id : "",
-          lines: valid.map((l) => ({ product_id: l.item_id, qty: toNum(l.qty), price: toNum(l.price) })),
+          lines: valid.map((l) => ({ product_id: l.item_id, qty: toNum(l.qty), price: toNum(l.price), source_branch_id: sources[l.key] || h.branch_id || null })),
+          materials: validMats.map((l) => ({ material_id: l.material_id, qty: toNum(l.qty), price: toNum(l.price) })),
+          services: validSvcs.map((l) => ({ description: l.description.trim(), amount: toNum(l.amount), cost: toNum(l.cost) })),
+          trade_in_amount: tradeValue,
+          trade_in_description: trade ? tradeDesc.trim() : "",
         },
       },
       {
@@ -267,6 +303,77 @@ function InvoiceEditor({ initial, onClose }: { initial: { header: Header; lines:
             format={(r) => `${r.name} — متاح ${qty(h.branch_id ? stockIn(r.id) : r.stock)}${h.branch_id ? " بالفرع" : ""} — ${money(r.sale_price)}`}
             defaultPrice={(r) => toNum(r.sale_price)}
           />
+          {branchList.length > 1 && lines.some((l) => l.item_id) && (
+            <div className="mt-3 space-y-2 rounded-lg border bg-muted/30 p-3">
+              <p className="text-xs font-bold">مصدر كل منتج (صالة العرض / مستودع الورشة)</p>
+              {lines.filter((l) => l.item_id).map((l) => {
+                const src = sources[l.key] || h.branch_id;
+                const avail = stockAt(l.item_id, src ?? "");
+                return (
+                  <div key={l.key} className="grid grid-cols-1 items-center gap-2 sm:grid-cols-[1fr_260px]">
+                    <span className="text-sm">{productNames.get(l.item_id)} <span className="text-xs text-muted-foreground">× {qty(toNum(l.qty))}</span></span>
+                    <NativeSelect
+                      aria-label="مصدر المنتج"
+                      value={src}
+                      placeholder="فرع الفاتورة"
+                      options={branchList.map((b) => ({ value: b.id, label: `${b.name}${branchKind(b)} — متاح ${qty(stockAt(l.item_id, b.id))}` }))}
+                      onChange={(v) => setSources((x) => ({ ...x, [l.key]: v }))}
+                    />
+                    {toNum(l.qty) > avail + 0.0005 && h.sale_type === "ready" && <p className="text-xs font-bold text-destructive sm:col-span-2">الكمية أكبر من المتاح في هذا الموقع ({qty(avail)})</p>}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        <div className="space-y-2">
+          <Label className="block text-sm font-bold">مواد خام وقطع غيار (تُخصم من مخزون المواد)</Label>
+          {mats.map((l, i) => {
+            const m = matMap.get(l.material_id);
+            return (
+              <div key={l.key} className="grid grid-cols-[1fr_1fr_36px] items-center gap-2 sm:grid-cols-[1fr_90px_110px_36px]">
+                <div className="col-span-3 sm:col-span-1">
+                  <NativeSelect
+                    aria-label={`مادة ${i + 1}`}
+                    value={l.material_id}
+                    placeholder="اختر المادة / قطعة الغيار"
+                    options={materialStock.filter((x) => x.active !== false || x.id === l.material_id).map((x) => ({ value: x.id, label: `${x.name} — متاح ${qty(toNum(x.stock) * (toNum(x.conversion_factor) || 1))}` }))}
+                    onChange={(v) => setMats(mats.map((y) => (y.key === l.key ? { ...y, material_id: v } : y)))}
+                  />
+                </div>
+                <Input aria-label="الكمية" type="number" inputMode="decimal" min={0} step="any" className="h-10" value={l.qty} onChange={(e) => setMats(mats.map((y) => (y.key === l.key ? { ...y, qty: e.target.value } : y)))} />
+                <Input aria-label="سعر البيع" placeholder={m ? `التكلفة ${money(toNum(m.unit_cost) / (toNum(m.conversion_factor) || 1))}` : "السعر"} type="number" inputMode="decimal" min={0} step="any" className="h-10" value={l.price} onChange={(e) => setMats(mats.map((y) => (y.key === l.key ? { ...y, price: e.target.value } : y)))} />
+                <Button type="button" variant="ghost" size="icon" className="text-destructive" aria-label="حذف المادة" onClick={() => setMats(mats.filter((y) => y.key !== l.key))}><Trash2 /></Button>
+              </div>
+            );
+          })}
+          <Button type="button" variant="soft" size="sm" onClick={() => setMats([...mats, newMat()])}><Plus /> إضافة مادة / قطعة غيار</Button>
+        </div>
+
+        <div className="space-y-2">
+          <Label className="block text-sm font-bold">خدمات (تركيب، صيانة، نقل…)</Label>
+          {svcs.map((l) => (
+            <div key={l.key} className="grid grid-cols-[1fr_1fr_36px] items-center gap-2 sm:grid-cols-[1fr_110px_110px_36px]">
+              <Input aria-label="وصف الخدمة" placeholder="وصف الخدمة" className="col-span-3 h-10 sm:col-span-1" value={l.description} onChange={(e) => setSvcs(svcs.map((y) => (y.key === l.key ? { ...y, description: e.target.value } : y)))} />
+              <Input aria-label="المبلغ" placeholder="المبلغ" type="number" inputMode="decimal" min={0} step="any" className="h-10" value={l.amount} onChange={(e) => setSvcs(svcs.map((y) => (y.key === l.key ? { ...y, amount: e.target.value } : y)))} />
+              <Input aria-label="التكلفة علينا" placeholder="التكلفة علينا" type="number" inputMode="decimal" min={0} step="any" className="h-10" value={l.cost} onChange={(e) => setSvcs(svcs.map((y) => (y.key === l.key ? { ...y, cost: e.target.value } : y)))} />
+              <Button type="button" variant="ghost" size="icon" className="text-destructive" aria-label="حذف الخدمة" onClick={() => setSvcs(svcs.filter((y) => y.key !== l.key))}><Trash2 /></Button>
+            </div>
+          ))}
+          <Button type="button" variant="soft" size="sm" onClick={() => setSvcs([...svcs, newSvc()])}><Plus /> إضافة خدمة</Button>
+        </div>
+
+        <div className="space-y-2 rounded-lg border p-3">
+          <label className="flex items-center gap-2 text-sm font-bold">
+            <input type="checkbox" checked={trade} onChange={(e) => setTrade(e.target.checked)} /> استبدال قطعة قديمة من العميل (تدخل مخزن المستعمل)
+          </label>
+          {trade && (
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_160px]">
+              <Input aria-label="وصف القطعة القديمة" placeholder="وصف القطعة القديمة" className="h-10" value={tradeDesc} onChange={(e) => setTradeDesc(e.target.value)} />
+              <Input aria-label="القيمة المتفق عليها" placeholder="القيمة المتفق عليها" type="number" inputMode="decimal" min={0} step="any" className="h-10" value={tradeAmount} onChange={(e) => setTradeAmount(e.target.value)} />
+            </div>
+          )}
         </div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -293,7 +400,8 @@ function InvoiceEditor({ initial, onClose }: { initial: { header: Header; lines:
               { label: "الإجمالي", value: subtotal },
               { label: "الخصم", value: toNum(h.discount) },
               { label: "الصافي", value: net, strong: true },
-              { label: "الواصل", value: toNum(h.paid), tone: "success" },
+              ...(tradeValue ? [{ label: "قيمة القطعة المستبدلة", value: tradeValue }, { label: "المطلوب من العميل", value: net - tradeValue, strong: true }] : []),
+              { label: "الواصل", value: toNum(h.paid), tone: "success" as const },
               { label: "المتبقي على العميل", value: remaining, tone: remaining > 0 ? "danger" : "success", strong: true },
             ]}
           />
@@ -329,6 +437,8 @@ function F({ label, required, children, className, extra }: { label: string; req
 function InvoicePrint({ invoice, onClose }: { invoice: Row; onClose: () => void }) {
   const settings = useSettings();
   const lines = useRows("v_sales_invoice_lines", { eq: { invoice_id: invoice.id }, order: "created_at", ascending: true }).data ?? [];
+  const matLines = useRows("v_sales_material_lines", { eq: { invoice_id: invoice.id }, order: "created_at", ascending: true }).data ?? [];
+  const svcLines = useRows("v_sales_service_lines", { eq: { invoice_id: invoice.id }, order: "created_at", ascending: true }).data ?? [];
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent dir="rtl" className="max-h-[95vh] overflow-y-auto sm:max-w-2xl">
@@ -369,20 +479,40 @@ function InvoicePrint({ invoice, onClose }: { invoice: Row; onClose: () => void 
               {lines.map((l, i) => (
                 <tr key={l.id}>
                   <td className="border p-2">{i + 1}</td>
-                  <td className="border p-2">{l.product_name}</td>
+                  <td className="border p-2">{l.product_name}{l.source_branch_name ? <span className="text-xs text-muted-foreground"> — من {l.source_branch_name}</span> : null}</td>
                   <td className="num border p-2">{qty(l.qty)}</td>
                   <td className="num border p-2">{money(l.price)}</td>
                   <td className="num border p-2">{money(l.line_total)}</td>
                 </tr>
               ))}
+              {matLines.map((l, i) => (
+                <tr key={l.id}>
+                  <td className="border p-2">{lines.length + i + 1}</td>
+                  <td className="border p-2">{l.material_name}</td>
+                  <td className="num border p-2">{qty(l.qty)}</td>
+                  <td className="num border p-2">{money(l.price)}</td>
+                  <td className="num border p-2">{money(l.line_total)}</td>
+                </tr>
+              ))}
+              {svcLines.map((l, i) => (
+                <tr key={l.id}>
+                  <td className="border p-2">{lines.length + matLines.length + i + 1}</td>
+                  <td className="border p-2">خدمة: {l.description}</td>
+                  <td className="num border p-2">1</td>
+                  <td className="num border p-2">{money(l.amount)}</td>
+                  <td className="num border p-2">{money(l.amount)}</td>
+                </tr>
+              ))}
             </tbody>
           </table>
+          {toNum(invoice.trade_in_amount) > 0 && <p className="mt-2 text-sm">قطعة مستبدلة من العميل: {invoice.trade_in_description} — <b className="num">{money(invoice.trade_in_amount)}</b></p>}
           <div className="mr-auto mt-3 w-full max-w-xs">
             <TotalsBox
               rows={[
                 { label: "الإجمالي", value: toNum(invoice.subtotal) },
                 { label: "الخصم", value: toNum(invoice.discount) },
                 { label: "الصافي", value: toNum(invoice.total), strong: true },
+                ...(toNum(invoice.trade_in_amount) ? [{ label: "قيمة القطعة المستبدلة", value: toNum(invoice.trade_in_amount) }] : []),
                 { label: "المدفوع", value: toNum(invoice.paid) + toNum(invoice.receipts_amount) },
                 { label: "المتبقي", value: toNum(invoice.remaining), strong: true },
               ]}
