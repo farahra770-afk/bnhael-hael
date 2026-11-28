@@ -70,3 +70,7 @@
 - [x] Database step 2 applied: stock rules use the sold line's location, subtract refinish/sold/service materials; base opening stock counts as ready-for-painting; refinish validation; partial completion keeps refinish link.
 - [ ] Database step 3 NOT applied yet — saved in .lovable/pending-sql/ (new invoice save with materials/services/trade-in/location, ledger + invoice views, maintenance/custom-order save functions, service invoice, duplicate-key guard triggers, reset + backup lists). Apply byte-for-byte next session.
 - [ ] All screen work for items 1a–5e (reports, inventory, showroom transfer, sales screen, Excel import/export, save locks, pending-sync rows, trade-in/materials/services on invoices, maintenance, refinish, custom orders) — not started.
+
+### Progress 2026-11-28
+- [x] Screens added: custom orders + deposit + printable receipt (5e), maintenance/renovation orders + service invoice (5c, materials list per order still to add), used/refurbish store (5a store side). Save button locks with spinner in these forms.
+- [ ] Still open: 1a production report split/filters, 1b inventory/opening split, 2a/2b showroom vs workshop view + quick transfer, 3a/3b Excel import/export, 4b/4c duplicate warning + pending-sync rows, 5d refinish screen, materials on maintenance orders.

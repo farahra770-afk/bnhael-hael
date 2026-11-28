@@ -53,12 +53,15 @@ import { Route as AuthenticatedReportsSalesRouteImport } from './routes/_authent
 import { Route as AuthenticatedReportsSuppliersRouteImport } from './routes/_authenticated/reports.suppliers'
 import { Route as AuthenticatedReportsWorkersRouteImport } from './routes/_authenticated/reports.workers'
 import { Route as AuthenticatedSalesAppointmentsRouteImport } from './routes/_authenticated/sales.appointments'
+import { Route as AuthenticatedSalesCustomOrdersRouteImport } from './routes/_authenticated/sales.custom-orders'
 import { Route as AuthenticatedSalesEstimatorRouteImport } from './routes/_authenticated/sales.estimator'
 import { Route as AuthenticatedSalesInvoicesRouteImport } from './routes/_authenticated/sales.invoices'
 import { Route as AuthenticatedSalesOrdersRouteImport } from './routes/_authenticated/sales.orders'
 import { Route as AuthenticatedSalesQuickRouteImport } from './routes/_authenticated/sales.quick'
 import { Route as AuthenticatedSalesRadarRouteImport } from './routes/_authenticated/sales.radar'
 import { Route as AuthenticatedSalesReturnsRouteImport } from './routes/_authenticated/sales.returns'
+import { Route as AuthenticatedSalesServicesRouteImport } from './routes/_authenticated/sales.services'
+import { Route as AuthenticatedSalesUsedItemsRouteImport } from './routes/_authenticated/sales.used-items'
 import { Route as AuthenticatedWorkersIndexRouteImport } from './routes/_authenticated/workers.index'
 import { Route as AuthenticatedWorkersDrawingsRouteImport } from './routes/_authenticated/workers.drawings'
 import { Route as AuthenticatedWorkersPaymentsRouteImport } from './routes/_authenticated/workers.payments'
@@ -311,6 +314,12 @@ const AuthenticatedSalesAppointmentsRoute =
     path: '/sales/appointments',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedSalesCustomOrdersRoute =
+  AuthenticatedSalesCustomOrdersRouteImport.update({
+    id: '/sales/custom-orders',
+    path: '/sales/custom-orders',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedSalesEstimatorRoute =
   AuthenticatedSalesEstimatorRouteImport.update({
     id: '/sales/estimator',
@@ -343,6 +352,18 @@ const AuthenticatedSalesReturnsRoute =
   AuthenticatedSalesReturnsRouteImport.update({
     id: '/sales/returns',
     path: '/sales/returns',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedSalesServicesRoute =
+  AuthenticatedSalesServicesRouteImport.update({
+    id: '/sales/services',
+    path: '/sales/services',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedSalesUsedItemsRoute =
+  AuthenticatedSalesUsedItemsRouteImport.update({
+    id: '/sales/used-items',
+    path: '/sales/used-items',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedWorkersIndexRoute =
@@ -417,12 +438,15 @@ export interface FileRoutesByFullPath {
   '/reports/suppliers': typeof AuthenticatedReportsSuppliersRoute
   '/reports/workers': typeof AuthenticatedReportsWorkersRoute
   '/sales/appointments': typeof AuthenticatedSalesAppointmentsRoute
+  '/sales/custom-orders': typeof AuthenticatedSalesCustomOrdersRoute
   '/sales/estimator': typeof AuthenticatedSalesEstimatorRoute
   '/sales/invoices': typeof AuthenticatedSalesInvoicesRoute
   '/sales/orders': typeof AuthenticatedSalesOrdersRoute
   '/sales/quick': typeof AuthenticatedSalesQuickRoute
   '/sales/radar': typeof AuthenticatedSalesRadarRoute
   '/sales/returns': typeof AuthenticatedSalesReturnsRoute
+  '/sales/services': typeof AuthenticatedSalesServicesRoute
+  '/sales/used-items': typeof AuthenticatedSalesUsedItemsRoute
   '/workers/drawings': typeof AuthenticatedWorkersDrawingsRoute
   '/workers/payments': typeof AuthenticatedWorkersPaymentsRoute
   '/workers/piece-jobs': typeof AuthenticatedWorkersPieceJobsRoute
@@ -473,12 +497,15 @@ export interface FileRoutesByTo {
   '/reports/suppliers': typeof AuthenticatedReportsSuppliersRoute
   '/reports/workers': typeof AuthenticatedReportsWorkersRoute
   '/sales/appointments': typeof AuthenticatedSalesAppointmentsRoute
+  '/sales/custom-orders': typeof AuthenticatedSalesCustomOrdersRoute
   '/sales/estimator': typeof AuthenticatedSalesEstimatorRoute
   '/sales/invoices': typeof AuthenticatedSalesInvoicesRoute
   '/sales/orders': typeof AuthenticatedSalesOrdersRoute
   '/sales/quick': typeof AuthenticatedSalesQuickRoute
   '/sales/radar': typeof AuthenticatedSalesRadarRoute
   '/sales/returns': typeof AuthenticatedSalesReturnsRoute
+  '/sales/services': typeof AuthenticatedSalesServicesRoute
+  '/sales/used-items': typeof AuthenticatedSalesUsedItemsRoute
   '/workers/drawings': typeof AuthenticatedWorkersDrawingsRoute
   '/workers/payments': typeof AuthenticatedWorkersPaymentsRoute
   '/workers/piece-jobs': typeof AuthenticatedWorkersPieceJobsRoute
@@ -531,12 +558,15 @@ export interface FileRoutesById {
   '/_authenticated/reports/suppliers': typeof AuthenticatedReportsSuppliersRoute
   '/_authenticated/reports/workers': typeof AuthenticatedReportsWorkersRoute
   '/_authenticated/sales/appointments': typeof AuthenticatedSalesAppointmentsRoute
+  '/_authenticated/sales/custom-orders': typeof AuthenticatedSalesCustomOrdersRoute
   '/_authenticated/sales/estimator': typeof AuthenticatedSalesEstimatorRoute
   '/_authenticated/sales/invoices': typeof AuthenticatedSalesInvoicesRoute
   '/_authenticated/sales/orders': typeof AuthenticatedSalesOrdersRoute
   '/_authenticated/sales/quick': typeof AuthenticatedSalesQuickRoute
   '/_authenticated/sales/radar': typeof AuthenticatedSalesRadarRoute
   '/_authenticated/sales/returns': typeof AuthenticatedSalesReturnsRoute
+  '/_authenticated/sales/services': typeof AuthenticatedSalesServicesRoute
+  '/_authenticated/sales/used-items': typeof AuthenticatedSalesUsedItemsRoute
   '/_authenticated/workers/drawings': typeof AuthenticatedWorkersDrawingsRoute
   '/_authenticated/workers/payments': typeof AuthenticatedWorkersPaymentsRoute
   '/_authenticated/workers/piece-jobs': typeof AuthenticatedWorkersPieceJobsRoute
@@ -589,12 +619,15 @@ export interface FileRouteTypes {
     | '/reports/suppliers'
     | '/reports/workers'
     | '/sales/appointments'
+    | '/sales/custom-orders'
     | '/sales/estimator'
     | '/sales/invoices'
     | '/sales/orders'
     | '/sales/quick'
     | '/sales/radar'
     | '/sales/returns'
+    | '/sales/services'
+    | '/sales/used-items'
     | '/workers/drawings'
     | '/workers/payments'
     | '/workers/piece-jobs'
@@ -645,12 +678,15 @@ export interface FileRouteTypes {
     | '/reports/suppliers'
     | '/reports/workers'
     | '/sales/appointments'
+    | '/sales/custom-orders'
     | '/sales/estimator'
     | '/sales/invoices'
     | '/sales/orders'
     | '/sales/quick'
     | '/sales/radar'
     | '/sales/returns'
+    | '/sales/services'
+    | '/sales/used-items'
     | '/workers/drawings'
     | '/workers/payments'
     | '/workers/piece-jobs'
@@ -702,12 +738,15 @@ export interface FileRouteTypes {
     | '/_authenticated/reports/suppliers'
     | '/_authenticated/reports/workers'
     | '/_authenticated/sales/appointments'
+    | '/_authenticated/sales/custom-orders'
     | '/_authenticated/sales/estimator'
     | '/_authenticated/sales/invoices'
     | '/_authenticated/sales/orders'
     | '/_authenticated/sales/quick'
     | '/_authenticated/sales/radar'
     | '/_authenticated/sales/returns'
+    | '/_authenticated/sales/services'
+    | '/_authenticated/sales/used-items'
     | '/_authenticated/workers/drawings'
     | '/_authenticated/workers/payments'
     | '/_authenticated/workers/piece-jobs'
@@ -1035,6 +1074,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSalesAppointmentsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/sales/custom-orders': {
+      id: '/_authenticated/sales/custom-orders'
+      path: '/sales/custom-orders'
+      fullPath: '/sales/custom-orders'
+      preLoaderRoute: typeof AuthenticatedSalesCustomOrdersRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/sales/estimator': {
       id: '/_authenticated/sales/estimator'
       path: '/sales/estimator'
@@ -1075,6 +1121,20 @@ declare module '@tanstack/react-router' {
       path: '/sales/returns'
       fullPath: '/sales/returns'
       preLoaderRoute: typeof AuthenticatedSalesReturnsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/sales/services': {
+      id: '/_authenticated/sales/services'
+      path: '/sales/services'
+      fullPath: '/sales/services'
+      preLoaderRoute: typeof AuthenticatedSalesServicesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/sales/used-items': {
+      id: '/_authenticated/sales/used-items'
+      path: '/sales/used-items'
+      fullPath: '/sales/used-items'
+      preLoaderRoute: typeof AuthenticatedSalesUsedItemsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/workers/': {
@@ -1153,12 +1213,15 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedReportsSuppliersRoute: typeof AuthenticatedReportsSuppliersRoute
   AuthenticatedReportsWorkersRoute: typeof AuthenticatedReportsWorkersRoute
   AuthenticatedSalesAppointmentsRoute: typeof AuthenticatedSalesAppointmentsRoute
+  AuthenticatedSalesCustomOrdersRoute: typeof AuthenticatedSalesCustomOrdersRoute
   AuthenticatedSalesEstimatorRoute: typeof AuthenticatedSalesEstimatorRoute
   AuthenticatedSalesInvoicesRoute: typeof AuthenticatedSalesInvoicesRoute
   AuthenticatedSalesOrdersRoute: typeof AuthenticatedSalesOrdersRoute
   AuthenticatedSalesQuickRoute: typeof AuthenticatedSalesQuickRoute
   AuthenticatedSalesRadarRoute: typeof AuthenticatedSalesRadarRoute
   AuthenticatedSalesReturnsRoute: typeof AuthenticatedSalesReturnsRoute
+  AuthenticatedSalesServicesRoute: typeof AuthenticatedSalesServicesRoute
+  AuthenticatedSalesUsedItemsRoute: typeof AuthenticatedSalesUsedItemsRoute
   AuthenticatedWorkersDrawingsRoute: typeof AuthenticatedWorkersDrawingsRoute
   AuthenticatedWorkersPaymentsRoute: typeof AuthenticatedWorkersPaymentsRoute
   AuthenticatedWorkersPieceJobsRoute: typeof AuthenticatedWorkersPieceJobsRoute
@@ -1208,12 +1271,15 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedReportsSuppliersRoute: AuthenticatedReportsSuppliersRoute,
   AuthenticatedReportsWorkersRoute: AuthenticatedReportsWorkersRoute,
   AuthenticatedSalesAppointmentsRoute: AuthenticatedSalesAppointmentsRoute,
+  AuthenticatedSalesCustomOrdersRoute: AuthenticatedSalesCustomOrdersRoute,
   AuthenticatedSalesEstimatorRoute: AuthenticatedSalesEstimatorRoute,
   AuthenticatedSalesInvoicesRoute: AuthenticatedSalesInvoicesRoute,
   AuthenticatedSalesOrdersRoute: AuthenticatedSalesOrdersRoute,
   AuthenticatedSalesQuickRoute: AuthenticatedSalesQuickRoute,
   AuthenticatedSalesRadarRoute: AuthenticatedSalesRadarRoute,
   AuthenticatedSalesReturnsRoute: AuthenticatedSalesReturnsRoute,
+  AuthenticatedSalesServicesRoute: AuthenticatedSalesServicesRoute,
+  AuthenticatedSalesUsedItemsRoute: AuthenticatedSalesUsedItemsRoute,
   AuthenticatedWorkersDrawingsRoute: AuthenticatedWorkersDrawingsRoute,
   AuthenticatedWorkersPaymentsRoute: AuthenticatedWorkersPaymentsRoute,
   AuthenticatedWorkersPieceJobsRoute: AuthenticatedWorkersPieceJobsRoute,
