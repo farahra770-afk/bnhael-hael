@@ -2,7 +2,7 @@
 // cells, matches rows to existing records (by code, then by name) and decides
 // per row: new, update or error. Empty cells never overwrite existing data.
 import { STAGES } from "./labels";
-import { normalizeStage } from "./stages";
+import { normalizeStage, stageDepartment } from "./stages";
 
 export type Cell = string | number | boolean | Date | null | undefined;
 export type Rec = Record<string, any>;
@@ -109,8 +109,7 @@ export const MATERIAL_COLUMNS: ColSpec[] = [
 export const PRODUCT_COLUMNS: ColSpec[] = [
   { key: "code", label: "الكود", aliases: ["كود", "رمز", "code"], help: "اتركه فارغاً للمنتج الجديد" },
   { key: "name", label: "اسم المنتج", aliases: ["المنتج", "الاسم", "اسم", "name"], example: "غرفة نوم كلاسيك" },
-  { key: "kind", label: "نوع المنتج", aliases: ["النوع"], example: "منتج تام" },
-  { key: "category", label: "التصنيف", aliases: ["تصنيف", "الفئة", "category"], example: "غرف نوم" },
+  { key: "model", label: "الموديل / الشكل", aliases: ["الموديل", "الشكل", "model"] },
   { key: "size", label: "المقاس", aliases: ["مقاس"] },
   { key: "unit", label: "وحدة الإنتاج", aliases: ["الوحدة", "وحدة"], example: "طقم" },
   { key: "branch", label: "الفرع الأساسي", aliases: ["الفرع"] },
@@ -226,6 +225,7 @@ export function planMaterials(table: Table, ctx: { materials: Rec[]; categories:
     const existing = find(c.code, c.name);
     const row: PlanRow = { line, name: name || cellText(existing?.name), action: existing ? "update" : "new", errors: [], values: {}, pending: {} };
     if (existing) row.id = String(existing.id);
+    if (existing && !cellText(c.code)) row.errors.push("اسم المادة موجود مسبقاً — أدخل الكود فقط إذا كنت تقصد تعديل المادة الموجودة");
     if (!name && !existing) row.errors.push("اسم المادة مطلوب");
     if (cellText(c.code) && !existing) row.errors.push(`لا توجد مادة بالكود «${cellText(c.code)}» — اترك الكود فارغاً للمادة الجديدة`);
     const key = row.id ?? nameKey(name);
@@ -260,7 +260,7 @@ function neededLookups(rows: PlanRow[], cols: string[], names: Map<string, strin
   return [...names.entries()].filter(([k]) => used.has(k)).map(([, v]) => v);
 }
 
-const PRODUCT_FIELDS = ["name", "kind", "category_id", "size", "unit", "branch_id", "sale_price", "labor_cost", "overhead_cost", "other_cost", "notes", "active"];
+const PRODUCT_FIELDS = ["name", "model", "kind", "category_id", "size", "unit", "branch_id", "sale_price", "labor_cost", "overhead_cost", "other_cost", "notes", "active", "image_url", "wood", "shape", "color", "base_product_id"];
 
 export function planProducts(
   products: Table | null,
@@ -287,6 +287,8 @@ export function planProducts(
       Object.assign(row.values, { kind: "finished", unit: "قطعة", active: true });
     }
     if (!name && !existing) row.errors.push("اسم المنتج مطلوب");
+    if (existing && !cellText(c.code)) row.errors.push("اسم المنتج موجود مسبقاً — أدخل الكود فقط إذا كنت تقصد تعديل المنتج الموجود");
+    if (existing?.base_product_id) row.errors.push("استيراد المنتجات الأساسية فقط؛ عدّل المنتج الملوّن من شاشة المنتجات التامة باللون");
     if (cellText(c.code) && !existing) row.errors.push(`لا يوجد منتج بالكود «${cellText(c.code)}» — اترك الكود فارغاً للمنتج الجديد`);
     const key = keyOf(existing, name);
     if (byKey.has(key)) row.errors.push("المنتج مكرر في الملف");
@@ -317,6 +319,7 @@ export function planProducts(
     numberInto(row.values, "overhead_cost", c.overhead_cost, "المصروف الصناعي", row.errors);
     numberInto(row.values, "other_cost", c.other_cost, "التكلفة الأخرى", row.errors);
     if (cellText(c.size)) row.values.size = cellText(c.size);
+    if (cellText(c.model)) row.values.model = cellText(c.model);
     if (cellText(c.notes)) row.values.notes = cellText(c.notes);
     boolInto(row.values, c.active, row.errors);
     rows.push(row);
@@ -348,6 +351,7 @@ export function planProducts(
     const q = parseNumber(c.qty);
     if (q === null || Number.isNaN(q) || q <= 0) errs.push("الكمية يجب أن تكون رقماً أكبر من صفر");
     const stage = stageValue(c.stage, errs) ?? null;
+    if (stageDepartment(stage) === "painting" || (mat && stageDepartment(mat.stage) === "painting")) errs.push("مواد الدهان والتشطيب تُضاف إلى أمر الدهان لا إلى المنتج الأساسي");
     if (mat && list.some((l) => l.material_id === String(mat.id) && l.stage === stage)) errs.push(`المادة «${mat.name}» مكررة في نفس المرحلة`);
     if (errs.length) row.errors.push(...errs.map((e) => `المكونات (سطر ${line}): ${e}`));
     else if (mat && q) list.push({ material_id: String(mat.id), qty: q, stage, line });

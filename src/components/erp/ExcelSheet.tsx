@@ -3,7 +3,9 @@ import { Download, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { downloadCsv, money, qty, sum, toCsv, toNum } from "@/lib/erp/format";
+import { money, qty, sum, toNum } from "@/lib/erp/format";
+import { downloadExcel } from "@/lib/erp/excel";
+import { toast } from "sonner";
 import type { Row } from "@/lib/erp/db";
 
 export type SheetCol = {
@@ -32,16 +34,14 @@ export function ExcelSheet({ title, rows, columns, loading }: { title: string; r
   const totals = Object.fromEntries(columns.filter((c) => c.total).map((c) => [c.key, sum(shown, (r) => r[c.key])]));
 
   const exportIt = () =>
-    downloadCsv(
+    downloadExcel(
       title,
-      toCsv(
         ["م", ...columns.map((c) => c.label)],
         [
           ...shown.map((r, i) => [i + 1, ...columns.map((c) => (c.type && c.type !== "text" ? toNum(r[c.key]) : String(r[c.key] ?? "")))]),
           ["", "الإجمالي", ...rest.map((c) => (c.total ? totals[c.key] ?? 0 : ""))],
         ],
-      ),
-    );
+    ).catch(() => toast.error("تعذّر تصدير ملف Excel"));
 
   const th = "border border-border bg-muted px-2 py-1.5 text-center font-semibold whitespace-nowrap";
   const td = "border border-border px-2 py-1 whitespace-nowrap";
@@ -75,8 +75,8 @@ export function ExcelSheet({ title, rows, columns, loading }: { title: string; r
               shown.map((r, i) => (
                 <tr key={String(r.id ?? i)} className="odd:bg-card even:bg-muted/40">
                   <td className={cn(td, "text-center text-muted-foreground num")}>{i + 1}</td>
-                  <td className={cn(td, "sticky right-0 z-10 max-w-[9rem] truncate bg-inherit font-medium")} title={String(r[first!.key] ?? "")}>
-                    {cell(first!, r[first!.key])}
+                  <td className={cn(td, "sticky right-0 z-10 max-w-[9rem] truncate bg-inherit font-medium")} title={String(first ? r[first.key] ?? "" : "")}>
+                    {first ? cell(first, r[first.key]) : ""}
                   </td>
                   {rest.map((c) => {
                     const tone = c.tone?.(r);

@@ -16,6 +16,8 @@ import {
   type Period,
 } from "@/lib/erp/format";
 import { useRows } from "@/lib/erp/db";
+import { downloadExcel } from "@/lib/erp/excel";
+import { toast } from "sonner";
 
 export function PageHeader({
   title,
@@ -334,17 +336,9 @@ export function DataList<T extends Record<string, any>>({
           <Button
             variant="default"
             size="sm"
-            onClick={() =>
-              downloadCsv(
-                exportName,
-                toCsv(
-                  columns.map((c) => c.label),
-                  rows.map((r) => columns.map((c) => csvValue(c, r))),
-                ),
-              )
-            }
+            onClick={() => void downloadExcel(exportName, columns.map((c) => c.label), sorted.map((r) => columns.map((c) => csvValue(c, r)))).catch(() => toast.error("تعذّر تصدير ملف Excel"))}
           >
-            <Download /> تصدير احتياطي (Excel / CSV)
+            <Download /> تصدير Excel
           </Button>
           </div>}
         </div>
@@ -384,6 +378,7 @@ export function DataList<T extends Record<string, any>>({
                         )}
                       >
                         {cellValue(c, row)}
+                        {ci === 0 && row.__pending && <div className="mt-1"><Badge tone={row.__pending === "failed" ? "danger" : "warning"}>{row.__pending === "failed" ? "لم تُقبل المزامنة" : "معلّق للمزامنة"}</Badge></div>}
                       </td>
                     ))}
                     {actions && (

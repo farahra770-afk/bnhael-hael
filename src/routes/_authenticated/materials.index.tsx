@@ -9,6 +9,7 @@ import { activeField } from "@/lib/erp/fields";
 import { STAGES } from "@/lib/erp/labels";
 import { money, qty, sum, toNum } from "@/lib/erp/format";
 import { packBreakdown, parsePacks, unitChoices } from "@/lib/erp/packs";
+import { CatalogImport } from "@/components/erp/CatalogImport";
 
 export const Route = createFileRoute("/_authenticated/materials/")({
   head: () => ({
@@ -58,6 +59,7 @@ function Materials() {
         <>
           <RefFilter table="material_categories" value={cat} onChange={setCat} allLabel="كل التصنيفات" />
           <NativeSelect aria-label="طريقة الصرف" className="w-auto" value={tracking} onChange={setTracking} placeholder="كل طرق الصرف" options={TRACKING} />
+          <CatalogImport kind="materials" />
         </>
       }
       prepare={(payload, values) => {

@@ -15,6 +15,7 @@ import { money, qty, sum, toNum } from "@/lib/erp/format";
 import { useMe } from "@/hooks/use-me";
 import { ItemThumb, useImageUrls } from "@/components/erp/ItemImage";
 import { baseLabel, isBaseProduct, isFinished, variantName } from "@/lib/erp/production";
+import { CatalogImport } from "@/components/erp/CatalogImport";
 
 export const Route = createFileRoute("/_authenticated/products")({
   head: () => ({
@@ -89,7 +90,7 @@ function BaseProducts() {
         branchFilter
         searchKeys={["code", "name", "model", "size"]}
         filterRows={(rows) => rows.filter((r) => isBaseProduct(r) && (!model || String(r.model ?? "").trim() === model))}
-        toolbarExtra={<NativeSelect className="w-auto min-w-[140px]" aria-label="الموديل" value={model} onChange={setModel} placeholder="كل الموديلات" options={models} />}
+        toolbarExtra={<><NativeSelect className="w-auto min-w-[140px]" aria-label="الموديل" value={model} onChange={setModel} placeholder="كل الموديلات" options={models} /><CatalogImport kind="products" /></>}
         stats={(rows) => (
           <StatGrid cols={4}>
             <StatCard label="المنتجات الأساسية" value={rows.length} />
