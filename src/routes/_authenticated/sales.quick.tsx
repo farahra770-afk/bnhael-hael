@@ -39,7 +39,7 @@ function QuickSale() {
   const writable = can("sales");
   const settings = useSettings();
   const branches = (useRows("branches", { select: "id,name,active", order: "name", ascending: true }).data ?? []).filter((b) => b.active !== false);
-  const productsQ = useRows("v_product_stock", { select: "id,code,name,size,sale_price,stock,active,kind,category_id,unit", order: "name", ascending: true });
+  const productsQ = useRows("v_product_stock", { select: "id,code,name,size,sale_price,stock,active,kind,category_id,unit,base_product_id,color", order: "name", ascending: true });
   const branchStock = useRows("v_product_branch_stock", { select: "product_id,branch_id,stock", order: "product_id", ascending: true }).data ?? [];
   const photos = useRows("products", { select: "id,image_url", order: "code" }).data ?? [];
   const cats = useRows("product_categories", { select: "id,name", order: "name", ascending: true }).data ?? [];

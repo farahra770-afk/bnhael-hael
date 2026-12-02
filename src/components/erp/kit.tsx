@@ -383,7 +383,7 @@ export function DataList<T extends Record<string, any>>({
                     ))}
                     {actions && (
                       <td className={cn(gridTd, "px-1 py-0.5")}>
-                        <div className="flex justify-end gap-0.5">{actions(row)}</div>
+                        <div className="flex justify-end gap-0.5">{row.__pending ? null : actions(row)}</div>
                       </td>
                     )}
                   </tr>

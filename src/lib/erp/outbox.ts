@@ -117,12 +117,13 @@ export function subscribeOutbox(cb: () => void): () => void {
   };
 }
 
-function newId() {
+export function newId() {
   return typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
-export function enqueue(userId: string, op: OutboxOp): OutboxItem {
-  const item: OutboxItem = { id: newId(), userId, createdAt: Date.now(), op, status: "pending", attempts: 0 };
+/** `id` doubles as the idempotency key sent on replay, so a save applied twice is rejected by the server. */
+export function enqueue(userId: string, op: OutboxOp, id: string = newId()): OutboxItem {
+  const item: OutboxItem = { id, userId, createdAt: Date.now(), op, status: "pending", attempts: 0 };
   // Throws (instead of silently losing the save) when the device storage is full.
   writeOutbox([...loadOutbox(), item]);
   return item;
@@ -140,6 +141,32 @@ export function retryItem(id: string) {
 
 export type FlushResult = { sent: number; failed: number; remaining: number; stoppedOffline: boolean };
 
+/** Server answer when this idempotency key was already applied: the save is already on the server. */
+export function isAlreadyApplied(e: unknown): boolean {
+  return !!e && typeof e === "object" && (e as { code?: string }).code === "PT409";
+}
+
+/** Pending inserts for a list, shown with a "pending sync" badge until they reach the server. */
+const RPC_TABLE: Record<string, string> = { save_sales_invoice: "sales_invoices", save_purchase_invoice: "purchase_invoices", save_worker_week: "worker_weeks", save_product_full: "products", save_custom_order: "custom_orders", save_service_order: "service_orders", save_production_order: "production_orders" };
+export function pendingRowsFor(table: string, items: OutboxItem[], userId?: string | null): Record<string, unknown>[] {
+  const base = table.replace(/^v_/, "");
+  const out: Record<string, unknown>[] = [];
+  for (const x of items) {
+    if (userId && x.userId !== userId) continue;
+    const op = x.op;
+    let target: string | undefined, values: Record<string, unknown> | undefined;
+    if (op.kind === "save" && !op.values["id"]) { target = op.table; values = op.values; }
+    else if (op.kind === "rpc" && RPC_TABLE[op.fn]) {
+      const p = (op.args["p"] ?? {}) as Record<string, unknown>;
+      if (p["id"]) continue;
+      target = RPC_TABLE[op.fn]; values = (p["header"] as Record<string, unknown>) ?? p;
+    }
+    if (!target || !values || (target !== table && target !== base)) continue;
+    out.push({ ...values, id: `pending:${x.id}`, code: "—", created_at: new Date(x.createdAt).toISOString(), __pending: x.status });
+  }
+  return out;
+}
+
 /**
  * Replays this user's pending items oldest-first. Pure apart from the injected
  * `run`, `load` and `save`, so the ordering/failure rules can be unit-tested.
@@ -149,7 +176,7 @@ export type FlushResult = { sent: number; failed: number; remaining: number; sto
  */
 export async function flushItems(
   userId: string,
-  run: (op: OutboxOp) => Promise<void>,
+  run: (op: OutboxOp, key: string) => Promise<void>,
   load: () => OutboxItem[],
   save: (items: OutboxItem[]) => void,
   describeError: (e: unknown) => string,
@@ -160,7 +187,11 @@ export async function flushItems(
     .sort((a, b) => a.createdAt - b.createdAt);
   for (const item of queue) {
     try {
-      await run(item.op);
+      try {
+        await run(item.op, item.id);
+      } catch (e) {
+        if (!isAlreadyApplied(e)) throw e; // same key already saved: nothing to resend
+      }
       save(load().filter((x) => x.id !== item.id));
       result.sent++;
     } catch (e) {
@@ -179,7 +210,7 @@ export async function flushItems(
 let flushing: Promise<FlushResult> | null = null;
 
 /** Replays the outbox once at a time, across tabs too (Web Locks), so no item is sent twice. */
-export function flushOutbox(userId: string, run: (op: OutboxOp) => Promise<void>, describeError: (e: unknown) => string): Promise<FlushResult> {
+export function flushOutbox(userId: string, run: (op: OutboxOp, key: string) => Promise<void>, describeError: (e: unknown) => string): Promise<FlushResult> {
   if (flushing) return flushing;
   const job = () => flushItems(userId, run, loadOutbox, writeOutbox, describeError);
   const locks = typeof navigator !== "undefined" ? (navigator as Navigator & { locks?: LockManager }).locks : undefined;

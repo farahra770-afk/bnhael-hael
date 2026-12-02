@@ -74,3 +74,22 @@ describe("offline outbox", () => {
     expect(isNetworkError({ code: "23514", message: "violates check constraint" })).toBe(false);
   });
 });
+
+describe("offline replay safety", () => {
+  it("treats an already-applied key as sent and passes the item id as key", async () => {
+    const { flushItems } = await import("./outbox");
+    let items: OutboxItem[] = [{ id: "k1", userId: "u1", createdAt: 1, status: "pending", attempts: 0, op: { kind: "delete", table: "customers", id: "x" } }];
+    const keys: string[] = [];
+    const r = await flushItems("u1", async (_o, key) => { keys.push(key); throw { code: "PT409" }; }, () => items, (n) => (items = n), String);
+    expect(keys).toEqual(["k1"]);
+    expect(r.sent).toBe(1);
+    expect(items).toEqual([]);
+  });
+  it("lists pending inserts for the table and its view, not edits", async () => {
+    const { pendingRowsFor } = await import("./outbox");
+    const mk = (id: string, op: OutboxOp): OutboxItem => ({ id, userId: "u1", createdAt: 1, status: "pending", attempts: 0, op });
+    const items = [mk("a", { kind: "save", table: "expenses", values: { amount: 5 } }), mk("b", { kind: "save", table: "expenses", values: { id: "e1", amount: 9 } })];
+    expect(pendingRowsFor("v_expenses", items).map((r) => r["amount"])).toEqual([5]);
+    expect(pendingRowsFor("customers", items)).toEqual([]);
+  });
+});

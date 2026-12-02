@@ -46,7 +46,7 @@ export function ConnectionStatus({ userId }: { userId?: string | null }) {
     if (!userId || !online) return;
     setSyncing(true);
     try {
-      const r = await flushOutbox(userId, async (op) => void (await runOp(op)), errorMessage);
+      const r = await flushOutbox(userId, async (op, key) => void (await runOp(op, key)), errorMessage);
       if (r.sent || r.failed) {
         // Drop reads that started before the replay finished, then reload everything shown.
         await qc.cancelQueries();

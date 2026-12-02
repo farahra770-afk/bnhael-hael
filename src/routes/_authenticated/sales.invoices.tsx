@@ -297,7 +297,7 @@ function InvoiceEditor({ initial, onClose }: { initial: Editor; onClose: () => v
             lines={lines}
             onChange={setLines}
             table="v_product_stock"
-            select="id,name,stock,sale_price,unit,active,kind"
+            select="id,name,stock,sale_price,unit,active,kind,base_product_id"
             itemLabel="منتج"
             filter={isSellable}
             format={(r) => `${r.name} — متاح ${qty(h.branch_id ? stockIn(r.id) : r.stock)}${h.branch_id ? " بالفرع" : ""} — ${money(r.sale_price)}`}

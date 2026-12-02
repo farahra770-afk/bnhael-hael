@@ -3,7 +3,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { isOnline, reportNetworkFailure } from "./connectivity";
 import { currentUserId } from "./offline-auth";
-import { enqueue, isNetworkError, QUEUED, type OutboxOp } from "./outbox";
+import { enqueue, isNetworkError, newId, pendingRowsFor, QUEUED, subscribeOutbox, loadOutbox, type OutboxOp } from "./outbox";
+import { useSyncExternalStore } from "react";
 
 // Untyped handle so generic screens can address any table/view by name.
 export const db = supabase as unknown as SupabaseClient;
@@ -20,6 +21,8 @@ export function errorMessage(e: unknown): string {
   switch (err.code) {
     case "23503":
       return "لا يمكن تنفيذ العملية لأن هذا السجل مرتبط بعمليات أخرى. احذف أو عدّل العمليات المرتبطة أولاً.";
+    case "PT409":
+      return "هذه العملية سُجّلت مسبقاً — لم تُقبل البيانات المكررة.";
     case "23505":
       return "هذه القيمة مسجّلة مسبقاً (مكررة).";
     case "23514":
@@ -42,6 +45,8 @@ export type ListOptions = {
   ascending?: boolean;
   eq?: Record<string, unknown>;
   enabled?: boolean;
+  /** Lists only: show this device's not-yet-synced inserts with a "pending sync" badge. */
+  withPending?: boolean;
 };
 
 async function fetchAll(table: string, opts: ListOptions): Promise<Row[]> {
@@ -65,7 +70,25 @@ export function rowsQueryKey(table: string, opts: ListOptions = {}) {
   return ["rows", table, opts.select ?? "*", opts.order ?? "created_at", opts.ascending ?? false, opts.eq ?? {}] as const;
 }
 
+let outboxSnap = "";
+let outboxItems: ReturnType<typeof loadOutbox> = [];
+function outboxSnapshot() {
+  const raw = typeof window === "undefined" ? "" : (window.localStorage.getItem("erp-outbox-v1") ?? "");
+  if (raw !== outboxSnap) { outboxSnap = raw; outboxItems = loadOutbox(); }
+  return outboxItems;
+}
+const noItems: ReturnType<typeof loadOutbox> = [];
+
 export function useRows<T extends Row = Row>(table: string, opts: ListOptions = {}) {
+  const items = useSyncExternalStore(subscribeOutbox, outboxSnapshot, () => noItems);
+  const { withPending: _wp, ...queryOpts } = opts;
+  const q = useRowsQuery<T>(table, queryOpts);
+  const pending = opts.withPending ? pendingRowsFor(table, items) : [];
+  if (!pending.length || !q.data) return q;
+  return { ...q, data: [...(pending as T[]), ...q.data] } as typeof q;
+}
+
+function useRowsQuery<T extends Row = Row>(table: string, opts: ListOptions) {
   return useQuery({
     queryKey: rowsQueryKey(table, opts),
     queryFn: () => fetchAll(table, opts) as Promise<T[]>,
@@ -83,25 +106,26 @@ export function useLookup(table: string, label = "name") {
 }
 
 /** Sends one save/delete/RPC to the backend. Also used to replay the offline outbox. */
-export async function runOp(op: OutboxOp): Promise<unknown> {
+export async function runOp(op: OutboxOp, key?: string): Promise<unknown> {
+  const h = <B extends { setHeader(n: string, v: string): B }>(b: B) => (key ? b.setHeader("x-idempotency-key", key) : b);
   if (op.kind === "save") {
     const { id, ...rest } = op.values;
     if (id) {
-      const { data, error } = await db.from(op.table).update(rest).eq("id", id as string).select().single();
+      const { data, error } = await h(db.from(op.table).update(rest).eq("id", id as string).select()).single();
       if (error) throw error;
       return data as Row;
     }
-    const { data, error } = await db.from(op.table).insert(rest).select().single();
+    const { data, error } = await h(db.from(op.table).insert(rest).select()).single();
     if (error) throw error;
     return data as Row;
   }
   if (op.kind === "delete") {
-    const { error, count } = await db.from(op.table).delete({ count: "exact" }).eq("id", op.id);
+    const { error, count } = await h(db.from(op.table).delete({ count: "exact" }).eq("id", op.id));
     if (error) throw error;
     if (count === 0) throw new Error("لم يُحذف السجل: لا تملك صلاحية الحذف أو أنه حُذف مسبقاً.");
     return undefined;
   }
-  const { data, error } = await db.rpc(op.fn, op.args);
+  const { data, error } = await h(db.rpc(op.fn, op.args));
   if (error) throw error;
   return data;
 }
@@ -111,20 +135,23 @@ export async function runOp(op: OutboxOp): Promise<unknown> {
  * the app) and replay it automatically when the connection returns.
  */
 async function sendOrQueue(op: OutboxOp): Promise<unknown> {
+  // One key per save: the server rejects a second write with the same key, so a
+  // retry or offline replay can never duplicate it.
+  const key = newId();
   if (isOnline()) {
     try {
-      return await runOp(op);
+      return await runOp(op, key);
     } catch (e) {
-      // The request may or may not have reached the server, so it is not queued
-      // (that could duplicate it). The form stays open and later saves queue.
-      if (isNetworkError(e)) reportNetworkFailure();
-      throw e;
+      if (!isNetworkError(e)) throw e;
+      reportNetworkFailure();
+      // Connection dropped mid-request: queue with the same key, so if the server
+      // already applied it the replay is recognised and dropped.
     }
   }
   const userId = await currentUserId();
   if (!userId) throw new Error("انتهت جلسة الدخول على هذا الجهاز. اتصل بالإنترنت وسجّل الدخول ثم أعد المحاولة.");
   try {
-    enqueue(userId, op);
+    enqueue(userId, op, key);
   } catch {
     throw new Error("تعذّر حفظ العملية على الجهاز لأن مساحة التخزين ممتلئة. اتصل بالإنترنت ثم أعد المحاولة.");
   }

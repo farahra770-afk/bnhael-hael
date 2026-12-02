@@ -1,3 +1,4 @@
+import { isQueued } from "@/lib/erp/outbox";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -122,7 +123,7 @@ export type CrudPageProps = {
 export function CrudPage(p: CrudPageProps) {
   const { can, canDelete } = useMe();
   const writable = can(p.module);
-  const list = useRows(p.view ?? p.table, { order: p.order ?? "created_at", ascending: p.ascending ?? false });
+  const list = useRows(p.view ?? p.table, { order: p.order ?? "created_at", ascending: p.ascending ?? false, withPending: true });
   const save = useSaveRow(p.table);
   const del = useDeleteFlow(p.table);
   const [search, setSearch] = useState("");
@@ -190,7 +191,7 @@ export function CrudPage(p: CrudPageProps) {
     if (editing?.id) payload.id = editing.id;
     save.mutate(payload, {
       onSuccess: (row) => {
-        toast.success(editing?.id ? "تم حفظ التعديلات" : `تمت الإضافة${row?.code ? ` — ${row.code}` : ""}`);
+        toast.success(isQueued(row) ? "حُفظ على الجهاز — معلّق للمزامنة وسيُرفع تلقائياً عند عودة الاتصال" : editing?.id ? "تم حفظ التعديلات" : `تمت الإضافة${row?.code ? ` — ${row.code}` : ""}`);
         setEditing(null);
       },
       onError: (e) => toast.error(errorMessage(e)),
