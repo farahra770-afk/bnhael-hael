@@ -53,7 +53,7 @@ export function CatalogImport({ kind }: { kind: "materials" | "products" }) {
       if (file.size > 5 * 1024 * 1024) throw new Error("حجم الملف يجب ألا يتجاوز 5 ميجابايت");
       let cells: Cell[][];
       if (/\.csv$/i.test(file.name)) cells = csvRows((await file.text()).replace(/^\uFEFF/, ""));
-      else if (/\.xlsx$/i.test(file.name)) { const { default: readExcel } = await import("read-excel-file/browser"); cells = await readExcel(file); }
+      else if (/\.xlsx$/i.test(file.name)) { const { readSheet } = await import("read-excel-file/browser"); cells = (await readSheet(file)) as Cell[][]; }
       else throw new Error("اختر ملف Excel بصيغة xlsx أو CSV");
       const table = readTable(cells, columns, ["name"]);
       if (!table) throw new Error(`عمود «${kind === "materials" ? "اسم المادة" : "اسم المنتج"}» مطلوب؛ استخدم النموذج الفارغ`);
