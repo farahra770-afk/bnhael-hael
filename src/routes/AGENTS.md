@@ -1,0 +1,1 @@
+- Sales product pickers must select `base_product_id`: `isSellable` only accepts colored variants.
