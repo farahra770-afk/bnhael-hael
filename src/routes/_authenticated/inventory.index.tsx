@@ -6,6 +6,10 @@ import { Button } from "@/components/ui/button";
 import { useLookup, useRows, type Row } from "@/lib/erp/db";
 import { money, qty, sum, toNum } from "@/lib/erp/format";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { QuickTransferDialog } from "@/components/erp/QuickTransferDialog";
+import { BRANCH_KIND_LABEL } from "@/lib/erp/labels";
+import { productStateLabel } from "@/lib/erp/inventory-ops";
+import { useMe } from "@/hooks/use-me";
 
 export const Route = createFileRoute("/_authenticated/inventory/")({
   head: () => ({
@@ -33,34 +37,42 @@ function Inventory() {
   const [cat, setCat] = useState("");
   const [branch, setBranch] = useState("");
   const [kind, setKind] = useState("finished");
+  const [transfer, setTransfer] = useState<Row | null>(null);
+  const { can } = useMe();
   const kindMap = new Map(totals.map((p) => [p.id, p.kind]));
+  const productMap = new Map(totals.map((p) => [p.id, p]));
+  const stageStock = useRows("v_production_stage_stock", { order: "name", ascending: true }).data ?? [];
+  const branchMap = new Map(branchesList.map((b) => [b.id, b]));
 
-  const rows = useMemo(
-    () =>
-      (branchStock.data ?? [])
-        .filter(
-          (r) =>
-            r.active !== false &&
-            kindMap.get(r.product_id) === kind &&
-            Math.abs(toNum(r.stock)) > 0.0005 &&
-            (!cat || r.category_id === cat) &&
-            (!branch || r.branch_id === branch) &&
-            (!search || String(r.name).includes(search) || String(r.code).includes(search)),
-        )
-        .map((r): Row => ({ ...r, id: `${r.product_id}-${r.branch_id ?? "none"}`, branch_label: r.branch_name ?? "المخزن العام (بدون فرع)" })),
-    [branchStock.data, totals, kind, cat, branch, search],
-  );
+  const rows = useMemo(() => {
+    const physical = (branchStock.data ?? []).map((r): Row => ({ ...r, quantity: r.stock, state: productStateLabel(productMap.get(r.product_id) ?? r) }));
+    const ready = stageStock.filter((r) => toNum(r.ready_for_paint) > 0.0005).map((r): Row => ({
+      ...r, quantity: r.ready_for_paint, stock: r.ready_for_paint, state: "جاهز للدهان (نصف مصنع)", branch_name: r.branch_name,
+    }));
+    return [...physical, ...ready]
+      .filter((r) =>
+        r.active !== false &&
+        (kind === "ready" ? r.state.startsWith("جاهز للدهان") : kindMap.get(r.product_id) === kind && !r.state.startsWith("جاهز للدهان")) &&
+        Math.abs(toNum(r.quantity)) > 0.0005 &&
+        (!cat || r.category_id === cat) &&
+        (!branch || r.branch_id === branch) &&
+        (!search || String(r.name).includes(search) || String(r.code).includes(search)))
+      .map((r): Row => ({
+        ...r, id: `${r.state}-${r.product_id}-${r.branch_id ?? "none"}`,
+        branch_label: `${r.branch_name ?? "المخزن العام (بدون فرع)"}${branchMap.get(r.branch_id)?.kind ? ` — ${BRANCH_KIND_LABEL[branchMap.get(r.branch_id)?.kind]}` : ""}`,
+      }));
+  }, [branchStock.data, stageStock, totals, kind, cat, branch, search]);
 
   const byBranch = [
-    ...branchesList.map((b) => ({ id: b.id as string | null, name: b.name as string })),
+    ...branchesList.filter((b) => kind !== "finished" || b.kind !== "other").map((b) => ({ id: b.id as string | null, name: `${b.name}${b.kind ? ` — ${BRANCH_KIND_LABEL[b.kind]}` : ""}` })),
     ...((branchStock.data ?? []).some((r) => !r.branch_id && Math.abs(toNum(r.stock)) > 0.0005) ? [{ id: null, name: "المخزن العام" }] : []),
   ].map((b) => {
-    const rs = (branchStock.data ?? []).filter((r) => (r.branch_id ?? null) === b.id && r.active !== false && kindMap.get(r.product_id) === kind);
+    const rs = rows.filter((r) => (r.branch_id ?? null) === b.id && r.active !== false);
     return {
       id: b.id ?? "none",
       name: b.name,
       items: rs.filter((r) => toNum(r.stock) > 0).length,
-      pieces: sum(rs, (r) => Math.max(0, toNum(r.stock))),
+      pieces: sum(rs, (r) => Math.max(0, toNum(r.quantity))),
       value: sum(rs, (r) => toNum(r.stock) * (costMap.get(r.product_id) ?? 0)),
     };
   });
@@ -68,7 +80,7 @@ function Inventory() {
   return (
     <div>
       <PageHeader
-        title={kind === "semi" ? "مخزون أجزاء وقطع النجارة النصف مصنعة" : "مخازن الفروع — المنتجات الجاهزة"}
+        title={kind === "semi" ? "مخزون أجزاء وقطع النجارة النصف مصنعة" : kind === "ready" ? "المخزون الوسيط — جاهز للدهان" : "مخازن المعرض والورشة — المنتجات التامة"}
         actions={
           <Button asChild variant="soft">
             <Link to="/inventory/transfers">
@@ -78,12 +90,12 @@ function Inventory() {
         }
       />
       <Tabs value={kind} onValueChange={setKind} className="mb-4">
-        <TabsList className="h-auto flex-wrap"><TabsTrigger value="finished">المنتجات تامة الصنع</TabsTrigger><TabsTrigger value="semi">أجزاء وقطع نصف مصنعة</TabsTrigger></TabsList>
+        <TabsList className="h-auto flex-wrap"><TabsTrigger value="finished">المنتجات التامة الملوّنة</TabsTrigger><TabsTrigger value="ready">جاهز للدهان</TabsTrigger><TabsTrigger value="semi">أجزاء وقطع نصف مصنعة</TabsTrigger></TabsList>
       </Tabs>
       <StatGrid cols={4}>
-        <StatCard label="قطع متاحة" tone="success" value={qty(sum(rows, (r) => Math.max(0, toNum(r.stock))))} />
+        <StatCard label="قطع متاحة" tone="success" value={qty(sum(rows, (r) => Math.max(0, toNum(r.quantity))))} />
         <StatCard label="أصناف" value={new Set(rows.map((r) => r.product_id)).size} />
-        <StatCard label="محجوزة لطلبيات" tone="warning" value={qty(sum(totals.filter((p) => p.kind === kind), (r) => r.reserved_qty))} />
+        <StatCard label="محجوزة لطلبيات" tone="warning" value={qty(sum(totals.filter((p) => kind !== "ready" && p.kind === kind), (r) => r.reserved_qty))} />
         <StatCard label="قيمة المخزون بالتكلفة" tone="gold" value={money(sum(rows, (r) => toNum(r.stock) * (costMap.get(r.product_id) ?? 0)))} />
       </StatGrid>
 
@@ -116,25 +128,28 @@ function Inventory() {
         <DataList
           loading={branchStock.isLoading}
           rows={rows}
-          exportName={kind === "semi" ? "مخزون القطع النصف مصنعة" : "مخزون الفروع"}
-          empty={kind === "semi" ? "لا توجد قطع نصف مصنعة في المخازن" : "لا توجد منتجات جاهزة في المخازن"}
+          exportName={kind === "semi" ? "مخزون القطع النصف مصنعة" : kind === "ready" ? "المخزون الجاهز للدهان" : "مخزون المعرض والورشة"}
+          empty={kind === "semi" ? "لا توجد قطع نصف مصنعة في المخازن" : kind === "ready" ? "لا يوجد رصيد جاهز للدهان" : "لا توجد منتجات تامة في المخازن"}
+          actions={kind === "finished" && can("production") ? (r) => <Button variant="ghost" size="sm" onClick={() => setTransfer(r)}><ArrowLeftRight /> تحويل</Button> : undefined}
           columns={[
             { key: "name", label: "المنتج", primary: true },
-            { key: "branch_label", label: "الفرع / المخزن" },
+            { key: "state", label: "نوع الرصيد", render: (r) => <Badge tone={r.state.startsWith("جاهز") ? "info" : r.kind === "semi" ? "warning" : "success"}>{r.state}</Badge>, csv: (r) => r.state },
+            { key: "branch_label", label: "الموقع" },
             { key: "code", label: "الكود", hideOnMobile: true },
             { key: "category_id", label: "التصنيف", ref: cats, hideOnMobile: true },
-            { key: "stock", label: "المتاح", type: "qty", tone: (r) => (toNum(r.stock) <= 0 ? "danger" : "success") },
+            { key: "quantity", label: "المتاح", type: "qty", tone: (r) => (toNum(r.quantity) <= 0 ? "danger" : "success") },
             { key: "reserved", label: "محجوز (كل الفروع)", render: (r) => <span className="num">{qty(reservedMap.get(r.product_id))}</span>, hideOnMobile: true },
             { key: "sale_price", label: "السعر", type: "money" },
             {
               key: "state",
               label: "الحالة",
-              render: (r) => (toNum(r.stock) <= 0 ? <Badge tone="danger">غير متوفر</Badge> : <Badge tone="success">متوفر</Badge>),
+              render: (r) => (toNum(r.quantity) <= 0 ? <Badge tone="danger">غير متوفر</Badge> : <Badge tone="success">متوفر</Badge>),
               hideOnMobile: true,
             },
           ]}
         />
       </Panel>
+      <QuickTransferDialog row={transfer} branches={branchesList} onClose={() => setTransfer(null)} />
     </div>
   );
 }

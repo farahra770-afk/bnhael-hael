@@ -74,3 +74,12 @@
 ### Progress 2026-11-28
 - [x] Screens added: custom orders + deposit + printable receipt (5e), maintenance/renovation orders + service invoice (5c, materials list per order still to add), used/refurbish store (5a store side). Save button locks with spinner in these forms.
 - [ ] Still open: 1a production report split/filters, 1b inventory/opening split, 2a/2b showroom vs workshop view + quick transfer, 3a/3b Excel import/export, 4b/4c duplicate warning + pending-sync rows, 5d refinish screen, materials on maintenance orders.
+
+### Progress 2026-12-04 — quick cart and remaining furniture tools
+- [x] Quick-sale mobile cart: bottom navigation no longer blocks its button; adding a product opens the cart immediately. Verified before the fix that the navigation intercepted the button click.
+- [x] Inventory distinguishes colored finished stock, ready-to-paint stock and semi-finished parts; branches show showroom/workshop type.
+- [x] One-step transfer dialog from finished-stock rows, with quantity/destination validation and offline-aware save.
+- [x] Opening balances label base/ready-to-paint, colored finished and semi-finished products.
+- [x] Maintenance orders have atomic material lines through `save_service_order` and show service/material cost.
+- [x] Refinish/recolor dialog for colored finished stock through the existing production-order save/complete path, with paint materials.
+- [ ] Browser verification of quick cart, inventory transfer, maintenance materials and refinish screens.

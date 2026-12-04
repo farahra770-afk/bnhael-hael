@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { CheckCircle2 } from "lucide-react";
+import { CheckCircle2, Palette } from "lucide-react";
 import { toast } from "sonner";
 import { CrudPage } from "@/components/erp/CrudPage";
 import { Badge, NativeSelect, StatCard, StatGrid } from "@/components/erp/kit";
@@ -13,6 +13,7 @@ import { money, qty, sum, toNum } from "@/lib/erp/format";
 import { useMe } from "@/hooks/use-me";
 import { baseLabel } from "@/lib/erp/production";
 import type { Department } from "@/lib/erp/stages";
+import { RefinishDialog } from "@/components/erp/RefinishDialog";
 
 export const Route = createFileRoute("/_authenticated/production/orders")({
   head: () => ({
@@ -40,6 +41,7 @@ function Orders() {
   const [color, setColor] = useState("");
   const [editing, setEditing] = useState<Row | null | undefined>(undefined);
   const [completing, setCompleting] = useState<Row | null>(null);
+  const [refinishing, setRefinishing] = useState(false);
   const { can } = useMe();
   const painting = department === "painting";
 
@@ -52,6 +54,7 @@ function Orders() {
         </TabsList>
       </Tabs>
       <StageBalanceCards />
+      {painting && can("production") && <div className="my-3 flex justify-end"><Button variant="soft" onClick={() => setRefinishing(true)}><Palette /> إعادة تشطيب / تعديل لون منتج جاهز</Button></div>}
       <CrudPage
         key={department}
         title={painting ? "أوامر الدهان والتشطيب" : "أوامر النجارة والتجميع والصنفرة"}
@@ -113,6 +116,7 @@ function Orders() {
       />
       {editing !== undefined && <ProductionOrderDialog department={department} order={editing} onClose={() => setEditing(undefined)} />}
       {completing && <CompleteOrderDialog order={completing} onClose={() => setCompleting(null)} />}
+      <RefinishDialog open={refinishing} onClose={() => setRefinishing(false)} />
     </>
   );
 }

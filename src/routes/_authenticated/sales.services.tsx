@@ -10,8 +10,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { errorMessage, useRpc, type Row } from "@/lib/erp/db";
-import { money, sum, today } from "@/lib/erp/format";
-import { SERVICE_KINDS, SERVICE_KIND_LABEL, SERVICE_STATUSES, SERVICE_STATUS_LABEL, STATUS_TONE } from "@/lib/erp/labels";
+import { money, sum } from "@/lib/erp/format";
+import { SERVICE_KIND_LABEL, SERVICE_STATUS_LABEL, STATUS_TONE } from "@/lib/erp/labels";
+import { ServiceOrderDialog, loadServiceOrder } from "@/components/erp/ServiceOrderDialog";
 
 export const Route = createFileRoute("/_authenticated/sales/services")({
   head: () => ({
@@ -59,6 +60,7 @@ function InvoiceDialog({ order, onClose }: { order: Row | null; onClose: () => v
 
 function Services() {
   const [inv, setInv] = useState<Row | null>(null);
+  const [editing, setEditing] = useState<Row | null | undefined>(undefined);
   return (
     <>
       <CrudPage
@@ -71,19 +73,12 @@ function Services() {
         dateKey="date"
         branchFilter
         searchKeys={["code", "customer_name", "item_description", "invoice_code"]}
-        fields={[
-          { name: "date", label: "التاريخ", type: "date", required: true, default: today },
-          { name: "customer_id", label: "العميل", type: "ref", ref: "customers", required: true, quickAdd: "customers" },
-          { name: "kind", label: "النوع", type: "select", options: SERVICE_KINDS, default: "renovation", required: true },
-          { name: "branch_id", label: "الفرع", type: "ref", ref: "branches" },
-          { name: "item_description", label: "القطعة", required: true, full: true },
-          { name: "work_description", label: "العمل المطلوب", type: "textarea", full: true },
-          { name: "price", label: "سعر الخدمة", type: "number", min: 0, required: true },
-          { name: "labor_cost", label: "أجور العمل (تكلفة)", type: "number", min: 0, default: 0 },
-          { name: "status", label: "الحالة", type: "select", options: SERVICE_STATUSES, default: "received", required: true },
-          { name: "delivery_date", label: "تاريخ التسليم", type: "date" },
-          { name: "notes", label: "ملاحظات", type: "textarea", full: true },
-        ]}
+        fields={[]}
+        onNew={() => setEditing(null)}
+        onEdit={async (row) => {
+          try { setEditing(await loadServiceOrder(row.id)); }
+          catch (e) { toast.error(errorMessage(e)); }
+        }}
         stats={(rows) => (
           <StatGrid cols={3}>
             <StatCard label="أوامر مفتوحة" tone="warning" value={rows.filter((r) => !["delivered", "cancelled"].includes(r.status)).length} />
@@ -108,6 +103,7 @@ function Services() {
           { key: "status", label: "الحالة", render: (r) => <Badge tone={STATUS_TONE[r.status] ?? "default"}>{SERVICE_STATUS_LABEL[r.status] ?? r.status}</Badge>, csv: (r) => SERVICE_STATUS_LABEL[r.status] ?? r.status },
         ]}
       />
+      {editing !== undefined && <ServiceOrderDialog order={editing} onClose={() => setEditing(undefined)} />}
       <InvoiceDialog order={inv} onClose={() => setInv(null)} />
     </>
   );

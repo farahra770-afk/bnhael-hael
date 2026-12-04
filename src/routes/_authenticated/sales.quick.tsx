@@ -38,7 +38,7 @@ function QuickSale() {
   const { can } = useMe();
   const writable = can("sales");
   const settings = useSettings();
-  const branches = (useRows("branches", { select: "id,name,active", order: "name", ascending: true }).data ?? []).filter((b) => b.active !== false);
+  const branches = (useRows("branches", { select: "id,name,kind,active", order: "name", ascending: true }).data ?? []).filter((b) => b.active !== false);
   const productsQ = useRows("v_product_stock", { select: "id,code,name,size,sale_price,stock,active,kind,category_id,unit,base_product_id,color", order: "name", ascending: true });
   const branchStock = useRows("v_product_branch_stock", { select: "product_id,branch_id,stock", order: "product_id", ascending: true }).data ?? [];
   const photos = useRows("products", { select: "id,image_url", order: "code" }).data ?? [];
@@ -98,6 +98,7 @@ function QuickSale() {
     const r = addOne(cart, { id: p.id, name: p.name, price: toNum(p.sale_price) }, stockOf(p.id));
     if (r.error) return toast.error(r.error);
     setCart(r.cart);
+    if (window.innerWidth < 1024) setSheet(true);
     clearError("cart");
   }
   function changeQty(id: string, q: number) {
@@ -140,11 +141,18 @@ function QuickSale() {
           paid: totals.paid,
           account_id: totals.paid > 0 ? account : "",
           notes: "بيع سريع",
-          lines: cart.map((l) => ({ product_id: l.product_id, qty: l.qty, price: l.price })),
+          lines: cart.map((l) => ({ product_id: l.product_id, qty: l.qty, price: l.price, source_branch_id: branch })),
         },
       },
       {
         onSuccess: async (id) => {
+          if (typeof id === "object" && id && "__queued" in id) {
+            setDone({ code: "معلّق للمزامنة", total: totals.net });
+            setCart([]);
+            setSheet(false);
+            toast.success("حُفظ البيع على الجهاز وسيُرفع تلقائياً عند عودة الاتصال");
+            return;
+          }
           const { data } = await db.from("sales_invoices").select("code").eq("id", id as string).maybeSingle();
           setDone({ code: data?.code ?? "", total: totals.net });
           setCart([]);
@@ -298,13 +306,13 @@ function QuickSale() {
   );
 
   return (
-    <div className="pb-24 lg:pb-0">
+    <div className="pb-44 lg:pb-0">
       <PageHeader title="البيع السريع" subtitle={`اضغط على المنتج لإضافته للسلة، ثم «إتمام البيع» · ${settings.currency}`} />
       {done && (
         <div role="status" className="mb-4 flex items-center gap-2 rounded-lg border border-success/30 bg-success/10 p-3 text-sm text-success">
           <CheckCircle2 className="size-5 shrink-0" />
           <span className="flex-1">
-            تم حفظ البيع <b className="num">{done.code}</b> بمبلغ <b className="num">{money(done.total)}</b>
+            {done.code === "معلّق للمزامنة" ? "البيع معلّق للمزامنة" : <>تم حفظ البيع <b className="num">{done.code}</b></>} بمبلغ <b className="num">{money(done.total)}</b>
           </span>
           <button type="button" className="text-xs underline" onClick={() => setDone(null)}>
             إخفاء
@@ -314,7 +322,7 @@ function QuickSale() {
       <Toolbar>
         {needBranch && (
           <div className={cn("min-w-40", errors.branch && "field-wrap")} data-invalid={errors.branch ? "true" : undefined}>
-            <NativeSelect aria-label="الفرع" value={branch} placeholder="اختر الفرع…" options={branches.map((b) => ({ value: b.id, label: `فرع ${b.name}` }))} onChange={changeBranch} />
+            <NativeSelect aria-label="الفرع" value={branch} placeholder="اختر الفرع…" options={branches.map((b) => ({ value: b.id, label: `${b.name} — ${b.kind === "showroom" ? "صالة العرض" : b.kind === "workshop" ? "مستودع الورشة" : "فرع"}` }))} onChange={changeBranch} />
           </div>
         )}
         <SearchBox value={search} onChange={setSearch} placeholder="ابحث عن منتج…" />
@@ -367,7 +375,7 @@ function QuickSale() {
         <aside className="sticky top-20 hidden rounded-lg border bg-card p-3 shadow-[var(--shadow-card)] lg:block">{cartPanel}</aside>
       </div>
 
-      <div className="no-print fixed inset-x-0 bottom-0 z-20 border-t bg-card/95 p-2 backdrop-blur lg:hidden">
+      <div className="no-print fixed inset-x-2 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-20 rounded-xl border bg-card/95 p-2 shadow-[var(--shadow-lift)] backdrop-blur lg:hidden">
         <Button variant="gold" size="lg" className="h-12 w-full justify-between text-base" onClick={() => setSheet(true)}>
           <span className="flex items-center gap-2">
             <ShoppingCart className="size-5" /> السلة {count > 0 && <span className="num">({qty(count)})</span>}

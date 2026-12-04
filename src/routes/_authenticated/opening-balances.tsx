@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Save } from "lucide-react";
 import { toast } from "sonner";
-import { PageHeader, Panel, SearchBox, StatCard, StatGrid } from "@/components/erp/kit";
+import { Badge, PageHeader, Panel, SearchBox, StatCard, StatGrid } from "@/components/erp/kit";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { db, errorMessage, useLookup, useRows, type Row } from "@/lib/erp/db";
@@ -11,6 +11,7 @@ import { money, qty, toNum } from "@/lib/erp/format";
 import type { Module } from "@/lib/erp/permissions";
 import { useMe } from "@/hooks/use-me";
 import { cn } from "@/lib/utils";
+import { productStateLabel } from "@/lib/erp/inventory-ops";
 
 export const Route = createFileRoute("/_authenticated/opening-balances")({
   head: () => ({
@@ -207,7 +208,7 @@ function OpeningBalances() {
       <Panel className="mt-4">
         <p className="mb-3 text-sm text-muted-foreground">
           {tab === "products"
-            ? "اكتب الكمية الجاهزة الموجودة من كل منتج في كل فرع. اترك الصفر للفرع الذي لا يوجد فيه المنتج."
+             ? "المنتج الأساسي يُسجل رصيداً وسيطاً «جاهز للدهان»، والمنتج الملوّن يُسجل تاماً في موقعه، والقطعة النصف مصنعة تبقى في مخزن القطع. اترك الصفر حيث لا يوجد رصيد."
             : tab === "materials"
               ? "اكتب الكمية الموجودة من كل مادة بوحدة الشراء، وسعر الوحدة الذي تُحسب منه تكلفة المنتجات."
               : simple?.hint}
@@ -224,7 +225,10 @@ function OpeningBalances() {
             {(products.data ?? []).filter((p) => (p.active !== false || p.opening_qty > 0) && match(p)).map((p) => (
               <li key={p.id} className="rounded-lg border bg-muted/20 p-3">
                 <div className="mb-2 flex items-baseline justify-between gap-2">
-                  <span className="font-bold">{p.name}{p.size ? <span className="text-xs font-normal text-muted-foreground"> — {p.size}</span> : null}</span>
+                  <span className="flex min-w-0 flex-wrap items-center gap-2">
+                    <span className="font-bold">{p.name}{p.size ? <span className="text-xs font-normal text-muted-foreground"> — {p.size}</span> : null}</span>
+                    <Badge tone={p.base_product_id ? "success" : p.kind === "semi" ? "warning" : "info"}>{productStateLabel(p)}</Badge>
+                  </span>
                   <span className="num shrink-0 text-xs text-muted-foreground">{p.code}</span>
                 </div>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
