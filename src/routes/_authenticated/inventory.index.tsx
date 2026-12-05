@@ -141,7 +141,7 @@ function Inventory() {
             { key: "reserved", label: "محجوز (كل الفروع)", render: (r) => <span className="num">{qty(reservedMap.get(r.product_id))}</span>, hideOnMobile: true },
             { key: "sale_price", label: "السعر", type: "money" },
             {
-              key: "state",
+              key: "availability",
               label: "الحالة",
               render: (r) => (toNum(r.quantity) <= 0 ? <Badge tone="danger">غير متوفر</Badge> : <Badge tone="success">متوفر</Badge>),
               hideOnMobile: true,
