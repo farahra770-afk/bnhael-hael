@@ -29,6 +29,7 @@ export function ServiceOrderDialog({ order, onClose }: { order: Row | null; onCl
   const editing = !!order?.id;
   const save = useRpc<{ p: Row }>("save_service_order");
   const existing = useRows("service_order_materials", { eq: { order_id: order?.id ?? EMPTY_ORDER }, order: "created_at", ascending: true, enabled: editing });
+  const materials = useRows("v_material_stock", { order: "name", ascending: true }).data ?? [];
   const [values, setValues] = useState<Row>(() => ({ ...defaultValues(fields), ...(order ?? {}) }));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [lines, setLines] = useState<MaterialLine[] | null>(editing ? null : []);
@@ -49,8 +50,8 @@ export function ServiceOrderDialog({ order, onClose }: { order: Row | null; onCl
 
   const shown = lines ?? (existing.data ?? []).map((m) => ({ key: m.id, material_id: m.material_id, qty: String(m.qty) }));
   const materialCost = shown.reduce((a, l) => {
-    const m = (existing.data ?? []).find((x) => x.material_id === l.material_id);
-    return a + toNum(l.qty) * toNum(m?.unit_cost);
+    const m = materials.find((x) => x.id === l.material_id);
+    return a + toNum(l.qty) / (toNum(m?.conversion_factor) || 1) * toNum(m?.unit_cost);
   }, 0);
   return (
     <Dialog open onOpenChange={(open) => !open && !save.isPending && onClose()}>

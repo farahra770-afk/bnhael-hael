@@ -82,4 +82,4 @@
 - [x] Opening balances label base/ready-to-paint, colored finished and semi-finished products.
 - [x] Maintenance orders have atomic material lines through `save_service_order` and show service/material cost.
 - [x] Refinish/recolor dialog for colored finished stock through the existing production-order save/complete path, with paint materials.
-- [ ] Browser verification of quick cart, inventory transfer, maintenance materials and refinish screens.
+- [x] Browser verification passed: mobile cart opens with the selected item; quick transfer, maintenance materials and refinish all saved successfully. No browser errors or duplicate-key warnings; temporary documents and stock were removed after verification.
