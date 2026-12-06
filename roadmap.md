@@ -83,3 +83,7 @@
 - [x] Maintenance orders have atomic material lines through `save_service_order` and show service/material cost.
 - [x] Refinish/recolor dialog for colored finished stock through the existing production-order save/complete path, with paint materials.
 - [x] Browser verification passed: mobile cart opens with the selected item; quick transfer, maintenance materials and refinish all saved successfully. No browser errors or duplicate-key warnings; temporary documents and stock were removed after verification.
+
+### 2026-12-06 — backup security hardening
+- [x] Replace dynamic backup queries with a fixed table allowlist; require signed-in admin/manager and deny anonymous execution without changing the download UI or backup format.
+- [x] Live authorization tests passed for anonymous rejection, unauthorized-user rejection and successful admin/manager exports (50 tables); actual Settings download verified with a temporary manager account, no browser errors. Basic security rescan returned no findings; temporary privileges removed.

@@ -43,6 +43,13 @@
       "when": 1795692259057,
       "tag": "0005_complete_custom_orders_backup",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796541879426,
+      "tag": "0006_harden_business_backup_static_queries",
+      "breakpoints": true
     }
   ]
 }
