@@ -2944,6 +2944,34 @@ export type Database = {
           },
         ]
       }
+      user_module_grants: {
+        Row: {
+          can_delete: boolean
+          can_read: boolean
+          can_write: boolean
+          module: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          can_delete?: boolean
+          can_read?: boolean
+          can_write?: boolean
+          module: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          can_delete?: boolean
+          can_read?: boolean
+          can_write?: boolean
+          module?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       user_page_blocks: {
         Row: {
           created_at: string
@@ -4649,6 +4677,7 @@ export type Database = {
       }
       assert_product_stock: { Args: { _product: string }; Returns: undefined }
       can_delete: { Args: Record<PropertyKey, never>; Returns: boolean }
+      can_delete_in: { Args: { _module: string }; Returns: boolean }
       can_read: { Args: { _module: string }; Returns: boolean }
       can_write: { Args: { _module: string }; Returns: boolean }
       complete_production_order: {

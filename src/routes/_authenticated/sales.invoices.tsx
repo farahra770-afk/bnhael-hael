@@ -69,7 +69,8 @@ const emptyHeader = (): Header => ({
 });
 
 function SalesInvoices() {
-  const { can, canDelete } = useMe();
+  const { can, canDeleteIn } = useMe();
+  const canDelete = canDeleteIn("sales");
   const writable = can("sales");
   const list = useRows("v_sales_invoices", { order: "date" });
   const period = usePeriod("month");

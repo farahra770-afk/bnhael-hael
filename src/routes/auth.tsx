@@ -33,6 +33,7 @@ function authError(msg: string): string {
   if (/already registered|already been registered/i.test(msg)) return "هذا البريد مسجل مسبقاً. سجّل الدخول بدلاً من ذلك.";
   if (/Password should be at least/i.test(msg)) return "كلمة المرور قصيرة جداً (6 أحرف على الأقل)";
   if (/weak|pwned|leaked/i.test(msg)) return "كلمة المرور ضعيفة أو مسرّبة. اختر كلمة مرور أقوى.";
+  if (/signups? not allowed|not allowed for this instance/i.test(msg)) return "هذا الحساب غير مسجّل. الحسابات يُنشئها مدير النظام فقط.";
   if (/rate limit/i.test(msg)) return "محاولات كثيرة. انتظر قليلاً ثم أعد المحاولة.";
   return msg;
 }
@@ -214,12 +215,7 @@ function AuthPage() {
 
           <p className="mt-6 text-center text-sm text-muted-foreground">
             {mode === "signin" ? (
-              <>
-                ليس لديك حساب؟{" "}
-                <button className="font-semibold text-primary hover:underline" onClick={() => setMode("signup")}>
-                  إنشاء حساب
-                </button>
-              </>
+              "الحسابات يُنشئها مدير النظام فقط. تواصل معه للحصول على اسم دخول."
             ) : (
               <button className="font-semibold text-primary hover:underline" onClick={() => setMode("signin")}>
                 العودة لتسجيل الدخول

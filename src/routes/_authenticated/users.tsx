@@ -22,7 +22,7 @@ import {
 import { Badge, NativeSelect, PageHeader, Panel, StatCard, StatGrid } from "@/components/erp/kit";
 import { db, errorMessage, useRows, type Row } from "@/lib/erp/db";
 import { NAV } from "@/components/erp/nav";
-import { canSeePage } from "@/lib/erp/permissions";
+import { BUSINESS_MODULES, MODULE_LABELS, canRead, canWrite, effectiveSeePage, type AppRole as RoleT, type BusinessModule, type Grant } from "@/lib/erp/permissions";
 import { ROLES, ROLE_HINTS, ROLE_LABELS, type AppRole } from "@/lib/erp/permissions";
 import { createAppUser, deleteAppUser, resetUserPassword } from "@/lib/erp/users.functions";
 import { fmtDateTime } from "@/lib/erp/format";
@@ -61,6 +61,8 @@ function Users() {
   const profiles = useRows("profiles", { order: "created_at", ascending: true });
   const roles = useRows("user_roles", { order: "created_at", ascending: true });
   const blocks = useRows("user_page_blocks", { order: "created_at", ascending: true });
+  const grantRows = useRows("user_module_grants", { order: "updated_at", ascending: true });
+  const grantsOf = (id: string) => (grantRows.data ?? []).filter((g) => g.user_id === id) as unknown as Grant[];
   const presence = useQuery({
     queryKey: ["user_presence_live"],
     queryFn: async () => {
@@ -127,6 +129,19 @@ function Users() {
     const { error } = hide
       ? await db.from("user_page_blocks").insert({ user_id: userId, path })
       : await db.from("user_page_blocks").delete().eq("user_id", userId).eq("path", path);
+    setBusy(false);
+    if (error) return toast.error(errorMessage(error));
+    await qc.invalidateQueries();
+  }
+
+  async function setGrant(u: UserRow, m: BusinessModule, next: { r: boolean; w: boolean; d: boolean } | null) {
+    setBusy(true);
+    const { error } = next
+      ? await db.from("user_module_grants").upsert(
+          { user_id: u.id, module: m, can_read: next.r || next.w, can_write: next.w, can_delete: next.w && next.d, updated_at: new Date().toISOString() },
+          { onConflict: "user_id,module" },
+        )
+      : await db.from("user_module_grants").delete().eq("user_id", u.id).eq("module", m);
     setBusy(false);
     if (error) return toast.error(errorMessage(error));
     await qc.invalidateQueries();
@@ -270,7 +285,7 @@ function Users() {
             <div className="space-y-4">
               <section>
                 <div className="mb-1 font-bold">1. الدور — ماذا يستطيع أن يفعل</div>
-                <p className="mb-2 text-xs text-muted-foreground">يحدد البيانات التي يقرؤها ويعدّلها. يمكن الجمع بين أكثر من دور. الحذف لمدير النظام والمدير العام فقط.</p>
+                <p className="mb-2 text-xs text-muted-foreground">يحدد البيانات التي يقرؤها ويعدّلها. يمكن الجمع بين أكثر من دور. يمكن تعديل صلاحيات كل قسم لهذا الموظف من الجدول التالي.</p>
                 <div className="space-y-1.5">
                   {ROLES.map((r) => {
                     const on = permsUser.roles.some((x) => x.role === r);
@@ -290,9 +305,16 @@ function Users() {
                   })}
                 </div>
               </section>
+              <PermissionMatrix
+                user={permsUser}
+                self={permsUser.id === me?.id}
+                grants={grantsOf(permsUser.id)}
+                busy={busy}
+                onChange={(m, next) => void setGrant(permsUser, m, next)}
+              />
               <section>
                 <div className="mb-1 flex items-center justify-between gap-2">
-                  <span className="font-bold">2. الشاشات — ماذا يرى في القائمة</span>
+                  <span className="font-bold">3. الشاشات — ماذا يرى في القائمة</span>
                   {blockCount(permsUser.id) > 0 && (
                     <Button size="sm" variant="ghost" disabled={busy} onClick={() => void showAllPages(permsUser.id)}>
                       إظهار الكل
@@ -307,7 +329,7 @@ function Users() {
                   <>
                     <p className="mb-1 text-xs text-muted-foreground">أزل العلامة لإخفاء شاشة عنه. تظهر هنا فقط الشاشات التي يسمح بها دوره.</p>
                     {NAV.map((g) => {
-                      const items = g.items.filter((it) => canSeePage(permsUser.roles.map((r) => r.role), it.to));
+                      const items = g.items.filter((it) => effectiveSeePage(permsUser.roles.map((r) => r.role), grantsOf(permsUser.id), it.to));
                       if (!items.length) return null;
                       return (
                         <div key={g.id}>
@@ -536,5 +558,84 @@ function AddUserDialog({ open, onClose, onDone }: { open: boolean; onClose: () =
         )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+function PermissionMatrix({
+  user,
+  self,
+  grants,
+  busy,
+  onChange,
+}: {
+  user: UserRow;
+  self: boolean;
+  grants: Grant[];
+  busy: boolean;
+  onChange: (m: BusinessModule, next: { r: boolean; w: boolean; d: boolean } | null) => void;
+}) {
+  const roles = user.roles.map((r) => r.role as RoleT);
+  const top = roles.includes("admin") || roles.includes("manager");
+  return (
+    <section>
+      <div className="mb-1 font-bold">2. صلاحيات الأقسام — مشاهدة / إضافة وتعديل / حذف</div>
+      {self || top ? (
+        <p className="text-xs text-muted-foreground">{self ? "لا يمكنك تعديل صلاحياتك بنفسك." : "مدير النظام والمدير العام لديهم كل الصلاحيات دائماً."}</p>
+      ) : (
+        <>
+          <p className="mb-2 text-xs text-muted-foreground">
+            علامة ✱ تعني أن القسم مخصّص لهذا الموظف بدلاً من صلاحيات دوره. الحذف يتطلب صلاحية التعديل.
+          </p>
+          <div className="overflow-x-auto rounded-lg border">
+            <table className="w-full text-sm">
+              <thead className="bg-secondary/60 text-xs">
+                <tr>
+                  <th className="p-2 text-right">القسم</th>
+                  <th className="p-2">مشاهدة</th>
+                  <th className="p-2">تعديل</th>
+                  <th className="p-2">حذف</th>
+                  <th className="p-2" />
+                </tr>
+              </thead>
+              <tbody>
+                {BUSINESS_MODULES.map((m) => {
+                  const g = grants.find((x) => x.module === m);
+                  const r = g ? g.can_read || g.can_write : canRead(roles, m);
+                  const w = g ? g.can_write : canWrite(roles, m);
+                  const d = g ? g.can_delete && g.can_write : false;
+                  const set = (n: { r: boolean; w: boolean; d: boolean }) => onChange(m, n);
+                  return (
+                    <tr key={m} className="border-t">
+                      <td className="p-2">
+                        {MODULE_LABELS[m]} {g && <span className="text-primary">✱</span>}
+                      </td>
+                      <td className="p-2 text-center">
+                        <input type="checkbox" className="size-5" aria-label={`مشاهدة ${MODULE_LABELS[m]}`} checked={r} disabled={busy}
+                          onChange={(e) => set(e.target.checked ? { r: true, w, d } : { r: false, w: false, d: false })} />
+                      </td>
+                      <td className="p-2 text-center">
+                        <input type="checkbox" className="size-5" aria-label={`تعديل ${MODULE_LABELS[m]}`} checked={w} disabled={busy}
+                          onChange={(e) => set({ r: r || e.target.checked, w: e.target.checked, d: e.target.checked && d })} />
+                      </td>
+                      <td className="p-2 text-center">
+                        <input type="checkbox" className="size-5" aria-label={`حذف ${MODULE_LABELS[m]}`} checked={d} disabled={busy}
+                          onChange={(e) => set({ r: true, w: w || e.target.checked, d: e.target.checked })} />
+                      </td>
+                      <td className="p-2 text-center">
+                        {g && (
+                          <button type="button" className="text-xs text-info hover:underline" disabled={busy} onClick={() => onChange(m, null)}>
+                            حسب الدور
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </section>
   );
 }

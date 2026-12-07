@@ -34,7 +34,8 @@ type WHeader = { id?: string; code?: string; week_start: string; week_end: strin
 
 
 function Weekly() {
-  const { can, canDelete } = useMe();
+  const { can, canDeleteIn } = useMe();
+  const canDelete = canDeleteIn("workers");
   const writable = can("workers");
   const weeks = useRows("worker_weeks", { order: "week_start" });
   const lines = useRows("worker_week_lines", { order: "created_at" });

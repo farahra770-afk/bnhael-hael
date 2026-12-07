@@ -157,7 +157,8 @@ const variantFields: FieldDef[] = [
 ];
 
 function ColoredProducts() {
-  const { can, canDelete } = useMe();
+  const { can, canDeleteIn } = useMe();
+  const canDelete = canDeleteIn("production");
   const stock = useRows("v_product_stock", { order: "name", ascending: true });
   const stageCosts = useRows("v_product_stage_costs", { order: "name", ascending: true }).data ?? [];
   const products = useRows("products", { select: "id,name,model,kind,active,base_product_id,image_url", order: "name", ascending: true }).data ?? [];

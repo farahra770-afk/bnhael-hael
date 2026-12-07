@@ -60,7 +60,8 @@ const emptyHeader = (): Header => ({
 });
 
 function PurchaseInvoices() {
-  const { can, canDelete } = useMe();
+  const { can, canDeleteIn } = useMe();
+  const canDelete = canDeleteIn("purchases");
   const writable = can("purchases");
   const list = useRows("v_purchase_invoices", { order: "date" });
   const period = usePeriod("month");

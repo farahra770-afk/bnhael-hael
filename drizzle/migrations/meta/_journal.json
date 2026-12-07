@@ -50,6 +50,13 @@
       "when": 1796541879426,
       "tag": "0006_harden_business_backup_static_queries",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796628809946,
+      "tag": "0007_user_module_permissions",
+      "breakpoints": true
     }
   ]
 }

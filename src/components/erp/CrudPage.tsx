@@ -121,7 +121,8 @@ export type CrudPageProps = {
 };
 
 export function CrudPage(p: CrudPageProps) {
-  const { can, canDelete } = useMe();
+  const { can, canDeleteIn } = useMe();
+  const canDelete = canDeleteIn(p.module);
   const writable = can(p.module);
   const list = useRows(p.view ?? p.table, { order: p.order ?? "created_at", ascending: p.ascending ?? false, withPending: true });
   const save = useSaveRow(p.table);

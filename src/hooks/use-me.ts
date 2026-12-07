@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { isNetworkError } from "@/lib/erp/outbox";
-import { canDelete, canRead, canSeePage, canWrite, isAdmin, type AppRole, type Module } from "@/lib/erp/permissions";
+import { effectiveDelete, effectiveRead, effectiveSeePage, effectiveWrite, isAdmin, type AppRole, type Grant, type Module } from "@/lib/erp/permissions";
 
 /** Pages the administrator hid from this user (finer control on top of the role). */
 export function isBlocked(blocked: string[], path: string): boolean {
@@ -15,6 +15,7 @@ export type Me = {
   fullName: string;
   roles: AppRole[];
   blockedPages: string[];
+  grants: Grant[];
 };
 
 export function useMe() {
@@ -30,7 +31,10 @@ export function useMe() {
         supabase.from("user_roles").select("role").eq("user_id", user.id),
         supabase.from("profiles").select("full_name").eq("id", user.id).maybeSingle(),
       ]);
-      const { data: blocks } = await supabase.from("user_page_blocks").select("path").eq("user_id", user.id);
+      const [{ data: blocks }, { data: grants }] = await Promise.all([
+        supabase.from("user_page_blocks").select("path").eq("user_id", user.id),
+        supabase.from("user_module_grants").select("module,can_read,can_write,can_delete").eq("user_id", user.id),
+      ]);
       if (isNetworkError(rolesErr) || isNetworkError(profileErr)) throw rolesErr ?? profileErr;
       return {
         id: user.id,
@@ -38,19 +42,24 @@ export function useMe() {
         fullName: profile?.full_name || user.email?.split("@")[0] || "مستخدم",
         roles: (roles ?? []).map((r) => r.role as AppRole),
         blockedPages: (blocks ?? []).map((b) => b.path),
+        grants: (grants ?? []) as Grant[],
       };
     },
     staleTime: 60_000,
   });
   const roles = q.data?.roles ?? [];
+  const grants = q.data?.grants ?? [];
   return {
     ...q,
     me: q.data ?? null,
     roles,
-    can: (m: Module) => canWrite(roles, m),
-    canRead: (m: Module) => canRead(roles, m),
-    canSee: (path: string) => canSeePage(roles, path) && !isBlocked(q.data?.blockedPages ?? [], path),
-    canDelete: canDelete(roles),
+    can: (m: Module) => effectiveWrite(roles, grants, m),
+    canRead: (m: Module) => effectiveRead(roles, grants, m),
+    canSee: (path: string) => effectiveSeePage(roles, grants, path) && !isBlocked(q.data?.blockedPages ?? [], path),
+    /** Delete in a section: admin/general manager, or an employee granted delete there. */
+    canDeleteIn: (m: Module) => effectiveDelete(roles, grants, m),
+    /** Management-level delete (audit log, notifications). */
+    canDelete: roles.includes("admin") || roles.includes("manager"),
     isAdmin: isAdmin(roles),
   };
 }
