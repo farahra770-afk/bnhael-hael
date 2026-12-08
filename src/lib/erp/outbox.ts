@@ -214,7 +214,9 @@ export function flushOutbox(userId: string, run: (op: OutboxOp, key: string) => 
   if (flushing) return flushing;
   const job = () => flushItems(userId, run, loadOutbox, writeOutbox, describeError);
   const locks = typeof navigator !== "undefined" ? (navigator as Navigator & { locks?: LockManager }).locks : undefined;
-  flushing = (locks ? (locks.request("erp-outbox", job) as Promise<FlushResult>) : job()).finally(() => {
+  // navigator.locks.request resolves with the callback's result (flattened at runtime),
+  // but its TS type wraps the async callback in an extra Promise layer.
+  flushing = (locks ? (locks.request("erp-outbox", job) as unknown as Promise<FlushResult>) : job()).finally(() => {
     flushing = null;
   });
   return flushing;
