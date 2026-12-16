@@ -27,18 +27,27 @@ jobs:
         run: npm run build
 
       - name: Setup Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
           java-version: '21'
 
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+
+      - name: Accept Android licenses
+        run: yes | sdkmanager --licenses || true
 
       - name: Setup Capacitor and Android
         run: |
+          cat << 'EOF' > capacitor.config.json
+          {
+            "appId": "com.farahra.bnhae1hael",
+            "appName": "Bnhae1 Hael",
+            "webDir": "dist"
+          }
+          EOF
           npm install @capacitor/core@latest @capacitor/cli@latest @capacitor/android@latest
-          npx cap init "Bnhae1 Hael" "com.farahra.bnhae1hael" --web-dir=dist
           npx cap add android
           npx cap sync android
 
