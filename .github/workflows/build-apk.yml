@@ -15,8 +15,13 @@ jobs:
         with:
           node-version: '22'
 
+      - name: Upgrade npm
+        run: npm install -g npm@latest
+
       - name: Install dependencies
-        run: npm install
+        run: |
+          rm -f package-lock.json bun.lock
+          npm install --legacy-peer-deps
 
       - name: Build web app
         run: npm run build
