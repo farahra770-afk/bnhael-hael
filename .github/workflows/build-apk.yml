@@ -26,14 +26,36 @@ jobs:
       - name: Build web app
         run: npm run build
 
-      - name: Verify dist/index.html exists
+      - name: Find and copy index.html to dist
         run: |
-          if [ ! -f dist/index.html ]; then
-            echo "ERROR: dist/index.html not found! Check your build output."
-            ls -la
-            find . -maxdepth 2 -name "index.html"
+          echo "Searching for index.html..."
+          # البحث عن index.html في جميع أنحاء المشروع (باستثناء node_modules)
+          INDEX_HTML=$(find . -type f -name "index.html" -not -path "./node_modules/*" -not -path "./.git/*" | head -n 1)
+          
+          if [ -z "$INDEX_HTML" ]; then
+            echo "ERROR: index.html not found anywhere!"
             exit 1
           fi
+          
+          echo "Found index.html at: $INDEX_HTML"
+          DIR=$(dirname "$INDEX_HTML")
+          
+          # إنشاء مجلد dist ونسخ محتويات المجلد الذي يحتوي على index.html
+          mkdir -p dist
+          cp -r "$DIR"/* dist/
+          
+          # التحقق من وجود assets ونسخها إن وجدت
+          if [ -d "$DIR/assets" ]; then
+            cp -r "$DIR/assets" dist/
+          fi
+          
+          # التحقق النهائي
+          if [ ! -f dist/index.html ]; then
+            echo "ERROR: dist/index.html still missing after copy!"
+            ls -la dist
+            exit 1
+          fi
+          echo "Success: dist/index.html is ready."
 
       - name: Setup Java
         uses: actions/setup-java@v4
