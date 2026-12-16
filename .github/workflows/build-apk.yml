@@ -26,6 +26,15 @@ jobs:
       - name: Build web app
         run: npm run build
 
+      - name: Verify dist/index.html exists
+        run: |
+          if [ ! -f dist/index.html ]; then
+            echo "ERROR: dist/index.html not found! Check your build output."
+            ls -la
+            find . -maxdepth 2 -name "index.html"
+            exit 1
+          fi
+
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
@@ -49,6 +58,7 @@ jobs:
           EOF
           npm install @capacitor/core@latest @capacitor/cli@latest @capacitor/android@latest
           npx cap add android
+          mkdir -p android/app/src/main/assets
           npx cap sync android
 
       - name: Make gradlew executable
